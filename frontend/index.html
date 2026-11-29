@@ -460,14 +460,14 @@ Acuerdos y cierre</textarea>
 
         <div class="flex items-center justify-between mb-2.5">
           <h3 class="text-xs font-semibold text-slate-300">Agenda de la sesión:</h3>
-          <button @click="mostrarAgregarTema = !mostrarAgregarTema" class="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1">
+          <button x-show="esAnfitrion()" @click="mostrarAgregarTema = !mostrarAgregarTema" class="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Añadir tema</span>
           </button>
         </div>
 
         <!-- Formulario desplegable para nuevo tema -->
-        <div x-show="mostrarAgregarTema" x-transition class="mb-3 p-2.5 rounded-lg bg-slate-900 border border-slate-700 flex gap-2">
+        <div x-show="esAnfitrion() && mostrarAgregarTema" x-transition class="mb-3 p-2.5 rounded-lg bg-slate-900 border border-slate-700 flex gap-2">
           <input type="text" x-model="nuevoTemaInput" aria-label="Nuevo tema de la agenda" placeholder="Nuevo tema de deliberación..."
                  class="flex-1 px-2.5 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-white focus:outline-none">
           <button @click="agregarTema()" class="boton boton-primario boton-compacto">
@@ -857,13 +857,13 @@ Acuerdos y cierre</textarea>
           <div x-show="pestañaLateral === 'agenda'" class="flex-1 flex flex-col p-2.5 overflow-y-auto">
             <div class="flex items-center justify-between mb-2.5">
               <span class="text-xs font-bold text-slate-300">Agenda</span>
-              <button @click="mostrarAgregarTema = !mostrarAgregarTema" class="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center gap-1">
+              <button x-show="esAnfitrion()" @click="mostrarAgregarTema = !mostrarAgregarTema" class="text-xs text-sky-400 hover:text-sky-300 font-semibold flex items-center gap-1">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span>Nuevo tema</span>
               </button>
             </div>
 
-            <div x-show="mostrarAgregarTema" x-transition class="mb-2.5 p-2 rounded-lg bg-slate-900 border border-slate-700 space-y-1.5">
+            <div x-show="esAnfitrion() && mostrarAgregarTema" x-transition class="mb-2.5 p-2 rounded-lg bg-slate-900 border border-slate-700 space-y-1.5">
               <input type="text" x-model="nuevoTemaInput" aria-label="Nuevo tema de la agenda" placeholder="Título del nuevo tema..."
                      class="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-white">
               <button @click="agregarTema()" class="boton boton-primario boton-compacto w-full">
@@ -886,7 +886,7 @@ Acuerdos y cierre</textarea>
               </template>
             </div>
 
-            <button class="boton boton-secundario w-full mt-2.5"
+            <button class="boton boton-secundario w-full mt-2.5" x-show="esAnfitrion()"
                     @click="avanzarTema()">
               Siguiente tema o cerrar
             </button>

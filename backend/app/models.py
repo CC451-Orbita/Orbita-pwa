@@ -46,8 +46,6 @@ class RoomCreate(BaseModel):
     agenda: List[str] = Field(default_factory=lambda: ["Alineación inicial", "Desarrollo y propuestas", "Acuerdos y cierre"])
     estilo_moderacion: str = Field(default="suave")
     fecha_programada: Optional[str] = ""
-    anfitrion_id: Optional[str] = ""
-    anfitrion_nombre: Optional[str] = ""
 
 
 class SaveMeetingLinkRequest(BaseModel):
@@ -78,12 +76,11 @@ class ContributionCreate(BaseModel):
     puntos_clave: List[str] = Field(default_factory=list)
     impacto_estimado: str = Field(default="Medio")
     anonimo: bool = False
-    duracion_segundos: float = 6.0
+    duracion_segundos: float = Field(default=6.0, ge=0, le=3600, allow_inf_nan=False)
 
 
 class InviteParticipantRequest(BaseModel):
     participante_id: str
-    participante_nombre: str
     tema_titulo: str
 
 

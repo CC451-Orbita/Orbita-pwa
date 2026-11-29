@@ -31,6 +31,22 @@ class OrbitaApiClient {
     this.ws = null;
   }
 
+  async peticion(ruta, opciones) {
+    const res = await fetch(`${this.baseUrl}${ruta}`, opciones);
+    if (res.status === 401) window.dispatchEvent(new Event("orbita:sesion-vencida"));
+    return res;
+  }
+
+  async recuperarSesion() {
+    const res = await fetch(`${this.baseUrl}/api/auth/sesion`, { cache: "no-store" });
+    return res.ok ? await res.json() : null;
+  }
+
+  async salir() {
+    const res = await fetch(`${this.baseUrl}/api/auth/salir`, { method: "POST" });
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo cerrar la sesión.");
+  }
+
   async registrar(username, password, nombre, color, rol, canal) {
     const res = await fetch(`${this.baseUrl}/api/auth/registrar`, {
       method: "POST",
@@ -66,13 +82,13 @@ class OrbitaApiClient {
   }
 
   async obtenerReunionesUsuario(userId) {
-    const res = await fetch(`${this.baseUrl}/api/usuarios/${userId}/reuniones`);
+    const res = await this.peticion(`/api/usuarios/${userId}/reuniones`);
     if (!res.ok) throw new Error("Error al obtener reuniones");
     return await res.json();
   }
 
   async guardarEnlaceReunion(userId, codigo, nombre, confirmado = true) {
-    const res = await fetch(`${this.baseUrl}/api/usuarios/${userId}/reuniones/guardar`, {
+    const res = await this.peticion(`/api/usuarios/${userId}/reuniones/guardar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -86,7 +102,7 @@ class OrbitaApiClient {
   }
 
   async guardarSpeechPlanificado(userId, codigo, speech) {
-    const res = await fetch(`${this.baseUrl}/api/usuarios/${userId}/reuniones/${codigo}/speech`, {
+    const res = await this.peticion(`/api/usuarios/${userId}/reuniones/${codigo}/speech`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ speech: speech })
@@ -96,21 +112,19 @@ class OrbitaApiClient {
   }
 
   async listarSalas() {
-    const res = await fetch(`${this.baseUrl}/api/salas`);
+    const res = await this.peticion(`/api/salas`);
     if (!res.ok) throw new Error("Error al listar salas");
     return await res.json();
   }
 
-  async crearSala(nombre, agenda, estiloModeracion = "suave", anfitrionId = "", anfitrionNombre = "", fechaProgramada = "") {
-    const res = await fetch(`${this.baseUrl}/api/salas`, {
+  async crearSala(nombre, agenda, estiloModeracion = "suave", fechaProgramada = "") {
+    const res = await this.peticion(`/api/salas`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         nombre: nombre,
         agenda: agenda,
         estilo_moderacion: estiloModeracion,
-        anfitrion_id: anfitrionId,
-        anfitrion_nombre: anfitrionNombre,
         fecha_programada: fechaProgramada
       })
     });
@@ -119,23 +133,19 @@ class OrbitaApiClient {
   }
 
   async obtenerSala(codigo) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}`);
+    const res = await this.peticion(`/api/salas/${codigo}`);
     if (!res.ok) throw new Error("Sala no encontrada");
     return await res.json();
   }
 
-  async unirseASala(codigo, userObj) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/unirse`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(userObj)
-    });
+  async unirseASala(codigo) {
+    const res = await this.peticion(`/api/salas/${codigo}/unirse`, { method: "POST" });
     if (!res.ok) throw new Error("No se pudo unir a la sala");
     return await res.json();
   }
 
   async agregarTemaAgenda(codigo, titulo) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/agenda`, {
+    const res = await this.peticion(`/api/salas/${codigo}/agenda`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ titulo: titulo })
@@ -145,25 +155,18 @@ class OrbitaApiClient {
   }
 
   // Invitar a participar (Exclusivo de anfitriones)
-  async invitarParticipante(codigo, anfitrionId, participanteId, participanteNombre, temaTitulo) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/invitar-participante?anfitrion_id=${anfitrionId}`, {
+  async invitarParticipante(codigo, participanteId, temaTitulo) {
+    const res = await this.peticion(`/api/salas/${codigo}/invitar-participante`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        participante_id: participanteId,
-        participante_nombre: participanteNombre,
-        tema_titulo: temaTitulo
-      })
+      body: JSON.stringify({ participante_id: participanteId, tema_titulo: temaTitulo })
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Error al invitar");
-    }
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo enviar la invitación.");
     return await res.json();
   }
 
-  async enviarMensajeChat(codigo, userId, texto) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/chat?user_id=${userId}`, {
+  async enviarMensajeChat(codigo, texto) {
+    const res = await this.peticion(`/api/salas/${codigo}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ texto: texto })
@@ -172,8 +175,8 @@ class OrbitaApiClient {
     return await res.json();
   }
 
-  async enviarAporte(codigo, userId, aporteObj) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/aportes?user_id=${userId}`, {
+  async enviarAporte(codigo, aporteObj) {
+    const res = await this.peticion(`/api/salas/${codigo}/aportes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(aporteObj)
@@ -183,7 +186,7 @@ class OrbitaApiClient {
   }
 
   async avanzarSiguienteTema(codigo) {
-    const res = await fetch(`${this.baseUrl}/api/salas/${codigo}/siguiente-tema`, {
+    const res = await this.peticion(`/api/salas/${codigo}/siguiente-tema`, {
       method: "POST"
     });
     if (!res.ok) throw new Error("Error al avanzar tema");
@@ -192,7 +195,7 @@ class OrbitaApiClient {
 
   // Chat con Agente de IA
   async chatConAgente(temaActual, agenda, aportesPrevios, mensaje, historial = []) {
-    const res = await fetch(`${this.baseUrl}/api/ia/chat-agente`, {
+    const res = await this.peticion(`/api/ia/chat-agente`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -209,7 +212,7 @@ class OrbitaApiClient {
 
   // Generar formato estructurado de aporte
   async generarFormatoAporte(temaActual, agenda, aportesPrevios, historialChat, instruccion = "") {
-    const res = await fetch(`${this.baseUrl}/api/ia/generar-formato-aporte`, {
+    const res = await this.peticion(`/api/ia/generar-formato-aporte`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -226,7 +229,7 @@ class OrbitaApiClient {
 
   // Revisar formato estructurado con el agente
   async revisarFormatoAporte(temaActual, titulo, contenido, puntosClave = [], observacion = "") {
-    const res = await fetch(`${this.baseUrl}/api/ia/revisar-formato-aporte`, {
+    const res = await this.peticion(`/api/ia/revisar-formato-aporte`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -243,7 +246,7 @@ class OrbitaApiClient {
 
   // Asistir redacción y optimización de speech previo con IA
   async asistirSpeech(nombreReunion, temasAgenda, speechActual, solicitud = "", objetivo = "") {
-    const res = await fetch(`${this.baseUrl}/api/ia/asistir-speech`, {
+    const res = await this.peticion(`/api/ia/asistir-speech`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -259,7 +262,7 @@ class OrbitaApiClient {
   }
 
   async generarMinuta(nombreSala, temas, transcripcion) {
-    const res = await fetch(`${this.baseUrl}/api/ia/minuta`, {
+    const res = await this.peticion(`/api/ia/minuta`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -273,9 +276,7 @@ class OrbitaApiClient {
   }
 
   conectarWs(codigo, alRecibir) {
-    if (this.ws) {
-      this.ws.close();
-    }
+    this.desconectarWs();
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     this.ws = new WebSocket(`${proto}//${window.location.host}/ws/sala/${codigo}`);
 
@@ -287,6 +288,14 @@ class OrbitaApiClient {
         console.error("Error al procesar WebSocket:", e);
       }
     };
+  }
+
+  desconectarWs() {
+    if (this.ws) {
+      this.ws.onmessage = null;
+      this.ws.close();
+      this.ws = null;
+    }
   }
 
   enviarWs(tipo, datos) {

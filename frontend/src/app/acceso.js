@@ -26,7 +26,6 @@ export default {
     try {
       const u = await orbitaApi.login(user, pass);
       this.usuario = u;
-      this.guardarUsuarioLocal();
       this.authForm.loginPass = "";
       this.navegarA("salas");
     } catch (err) {
@@ -82,7 +81,6 @@ export default {
         this.authForm.regCanal || "texto"
       );
       this.usuario = u;
-      this.guardarUsuarioLocal();
       this.authForm.regPass = "";
       this.navegarA("salas");
     } catch (err) {

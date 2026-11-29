@@ -109,7 +109,7 @@ export default {
 
   alternarMano() {
     this.manoLevantada = !this.manoLevantada;
-    orbitaApi.enviarWs("alternar_mano", { user_id: this.usuario?.id });
+    orbitaApi.enviarWs("alternar_mano", {});
   },
 
   async avanzarTema() {

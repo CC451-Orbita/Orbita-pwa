@@ -70,7 +70,7 @@ Este repositorio lo modifican varias personas y agentes. Para no pisarse:
 - **Gemini.** Las respuestas de Gemini se usan como borradores. Si la consulta falla o falta la clave, la app usa plantillas, y eso debe quedar visible. No se inventan respuestas presentadas como reales.
 - **Secretos.** `GEMINI_API_KEY` va en `.env` o en variables de entorno. `.env`, `.venv/`, `orbita.db` y `orbita-pwa.zip` no se suben al repositorio ni se incluyen en entregas.
 - **Datos de prueba** con nombres identificables («Usuario de prueba», `prueba_ui`). Nunca datos personales reales.
-- **Seguridad conocida.** Varias rutas y el WebSocket no verifican la sesión. No se amplía esa superficie, y si se toca, se documenta.
+- **Seguridad.** Las rutas privadas y el WebSocket usan la identidad de la sesión del servidor. Conserva las comprobaciones de cuenta, sala y anfitrión.
 
 ## Verificar un cambio
 

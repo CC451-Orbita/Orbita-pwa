@@ -14,8 +14,6 @@ export default {
         nombre,
         temas,
         estilo,
-        this.usuario?.id || "",
-        this.usuario?.nombre || "Facilitador",
         this.fechaProgramadaInput || "Inmediata"
       );
       this.fechaProgramadaInput = "";
@@ -31,7 +29,7 @@ export default {
       return;
     }
     try {
-      const s = await orbitaApi.unirseASala(codigo, this.usuario);
+      const s = await orbitaApi.unirseASala(codigo);
       this.salaActual = s;
       this.codigoSalaActual = s.codigo;
       await this.cargarSpeechParaSalaActual();
@@ -71,9 +69,7 @@ export default {
       const tema = this.salaActual?.tema_activo?.titulo || "Tema central";
       await orbitaApi.invitarParticipante(
         this.salaActual.codigo,
-        this.usuario.id,
         participante.id,
-        participante.nombre,
         tema
       );
       this.fichaParticipante = null;

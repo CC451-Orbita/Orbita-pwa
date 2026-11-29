@@ -4,16 +4,33 @@ Verifica registro y login (SQLite), salas y agenda dinámica, chat grupal vs apo
 y chat con agente para generar y revisar formato estructurado de aporte.
 """
 
-import pytest
-from fastapi.testclient import TestClient
-from backend.app.main import app
-
-client = TestClient(app)
-
-
 import uuid
 
-def test_registro_y_login_usuario():
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from backend.app.main import app
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as cliente:
+        yield cliente
+
+
+def registrar(cliente, nombre="Usuario de prueba"):
+    username = f"prueba_{uuid.uuid4().hex[:10]}"
+    respuesta = cliente.post("/api/auth/registrar", json={
+        "username": username,
+        "password": "solo-pruebas-123",
+        "nombre": nombre,
+    })
+    assert respuesta.status_code == 200
+    return respuesta.json()
+
+
+def test_registro_y_login_usuario(client):
     username = f"test_{uuid.uuid4().hex[:6]}"
     password = "password123"
 
@@ -38,7 +55,8 @@ def test_registro_y_login_usuario():
     assert res_login.json()["id"] == user_data["id"]
 
 
-def test_agenda_dinamica():
+def test_agenda_dinamica(client):
+    registrar(client)
     res_sala = client.post("/api/salas", json={
         "nombre": "Comité de Arquitectura",
         "agenda": ["Tema 1: Contexto"]
@@ -56,7 +74,8 @@ def test_agenda_dinamica():
     assert len(res_check.json()["agenda"]) == 2
 
 
-def test_chat_simple_y_formato_aporte(monkeypatch):
+def test_chat_simple_y_formato_aporte(client, monkeypatch):
+    registrar(client)
     from backend.app.llm_service import llm_service
     monkeypatch.setattr(
         llm_service,
@@ -114,3 +133,41 @@ def test_chat_simple_y_formato_aporte(monkeypatch):
     })
     assert res_rev.status_code == 200
     assert res_rev.json()["revision"]["aprobado_para_publicar"] is True
+
+def test_autorizacion_de_salas_y_sesion(client):
+    anfitrion = registrar(client, "Anfitrión de prueba")
+    cookie = client.cookies.get("orbita_sesion")
+    assert cookie
+    sala = client.post("/api/salas", json={"nombre": "Sala de prueba"}).json()
+    codigo = sala["codigo"]
+    assert sala["anfitrion_id"] == anfitrion["id"]
+    assert client.post(f"/api/salas/{codigo}/unirse").status_code == 200
+
+    with TestClient(app) as invitado:
+        assert invitado.get("/api/salas").status_code == 401
+        with pytest.raises(WebSocketDisconnect):
+            with invitado.websocket_connect(f"/ws/sala/{codigo}"):
+                pytest.fail("Se abrió un WebSocket sin sesión")
+        perfil = registrar(invitado, "Participante de prueba")
+        assert invitado.get("/api/salas").json() == []
+        assert invitado.get(f"/api/usuarios/{anfitrion['id']}/reuniones").status_code == 403
+        assert invitado.get(f"/api/salas/{codigo}").status_code == 403
+        assert invitado.post(f"/api/salas/{codigo}/unirse").status_code == 200
+        assert invitado.post(f"/api/salas/{codigo}/agenda", json={"titulo": "Tema"}).status_code == 403
+        assert invitado.post(f"/api/salas/{codigo}/siguiente-tema").status_code == 403
+        respuesta = invitado.post(
+            f"/api/salas/{codigo}/chat",
+            params={"user_id": anfitrion["id"]},
+            json={"texto": "Mensaje de prueba"},
+        )
+        assert respuesta.json()["mensaje"]["autor_id"] == perfil["id"]
+        with invitado.websocket_connect(f"/ws/sala/{codigo}") as ws:
+            ws.send_json({"tipo": "alternar_mano", "datos": {"user_id": anfitrion["id"]}})
+            while (evento := ws.receive_json())["tipo"] != "estado_mano":
+                pass
+            assert evento["datos"]["user_id"] == perfil["id"]
+
+    assert client.post("/api/auth/salir", headers={"Origin": "https://otro.test"}).status_code == 403
+    assert client.post("/api/auth/salir").status_code == 204
+    client.cookies.set("orbita_sesion", cookie)
+    assert client.get("/api/auth/sesion").status_code == 401

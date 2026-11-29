@@ -1,39 +1,47 @@
 /**
  * base.js — Arranque, sesión guardada y navegación entre pantallas.
  */
+import { orbitaApi } from "../api.js";
 import { dibujarIconos } from "../iconos.js";
 
 export default {
   async init() {
-    this.cargarUsuarioGuardado();
+    window.addEventListener("orbita:sesion-vencida", () => this.limpiarSesion("auth"));
     this.cargarPreferenciasAccesibilidad();
     this.inicializarReconocimientoVoz();
     this.$nextTick(() => {
       dibujarIconos();
     });
+    await this.cargarSesion();
   },
 
-  cargarUsuarioGuardado() {
-    const u = localStorage.getItem("orbita_usuario_v3");
-    if (u) {
-      try {
-        this.usuario = JSON.parse(u);
-        this.vista = "salas";
-        this.cargarMisReuniones();
-      } catch (_) {}
-    }
-  },
-
-  guardarUsuarioLocal() {
-    if (this.usuario) {
-      localStorage.setItem("orbita_usuario_v3", JSON.stringify(this.usuario));
-    }
-  },
-
-  cerrarSesion() {
-    this.usuario = null;
+  async cargarSesion() {
+    // La sesión se valida en el servidor al abrir la app.
     localStorage.removeItem("orbita_usuario_v3");
-    this.vista = "bienvenida";
+    try {
+      this.usuario = await orbitaApi.recuperarSesion();
+      if (this.usuario && this.vista === "bienvenida") this.navegarA("salas");
+    } catch {
+      // La portada sigue disponible al abrir sin conexión.
+    }
+  },
+
+  limpiarSesion(vista) {
+    orbitaApi.desconectarWs();
+    this.usuario = null;
+    this.salaActual = null;
+    this.codigoSalaActual = "";
+    this.misReuniones = [];
+    this.navegarA(vista);
+  },
+
+  async cerrarSesion() {
+    try {
+      await orbitaApi.salir();
+      this.limpiarSesion("bienvenida");
+    } catch (error) {
+      alert(error.message);
+    }
   },
 
   navegarA(nuevaVista) {

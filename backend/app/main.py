@@ -4,10 +4,11 @@ Endpoints REST para autenticación SQLite, salas, agenda, enlaces guardados,
 confirmación de asistencia, planificación de speech, chat grupal, agente de IA y WebSockets.
 """
 
+import asyncio
 import os
-from typing import List, Dict, Any
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+import time
+from typing import Annotated, List, Dict, Any
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 
@@ -25,6 +26,10 @@ from .database import (
 )
 from .room_manager import room_manager
 from .llm_service import llm_service
+from .sesion import (
+    COOKIE_SESION, buscar_sesion, huella_token, iniciar_sesion, revocar_sesion,
+    usuario_autenticado, validar_origen,
+)
 
 app = FastAPI(
     title=settings.app_name,
@@ -32,20 +37,34 @@ app = FastAPI(
     description="Backend modular de Órbita: deliberación equilibrada, reuniones programadas y moderación de anfitriones."
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+UsuarioActual = Annotated[UserProfile, Depends(usuario_autenticado)]
+conexiones: dict[WebSocket, tuple[str, str, str]] = {}
+
+
+def comprobar_cuenta(user_id: str, usuario: UserProfile):
+    if user_id != usuario.id:
+        raise HTTPException(status_code=403, detail="Solo puedes acceder a tu propia cuenta.")
+
+
+def sala_autorizada(codigo: str, usuario: UserProfile, *, anfitrion: bool = False) -> RoomState:
+    sala = room_manager.obtener_sala(codigo)
+    if not sala:
+        raise HTTPException(status_code=404, detail="Sala no encontrada.")
+    if sala.anfitrion_id == usuario.id:
+        return sala
+    if anfitrion:
+        raise HTTPException(status_code=403, detail="Esta acción corresponde al anfitrión.")
+    if usuario.id not in sala.participantes:
+        raise HTTPException(status_code=403, detail="Ingresa a la sala para continuar.")
+    return sala
 
 
 # -------------------------------------------------------------
 # RUTAS DE AUTENTICACIÓN
 # -------------------------------------------------------------
 @app.post("/api/auth/registrar", response_model=UserProfile)
-def auth_registrar(datos: UserRegister):
+def auth_registrar(datos: UserRegister, solicitud: Request, respuesta: Response):
+    validar_origen(solicitud)
     try:
         user = registrar_usuario_bd(
             username=datos.username,
@@ -55,35 +74,64 @@ def auth_registrar(datos: UserRegister):
             rol=datos.rol,
             canal=datos.canal_preferido
         )
+        iniciar_sesion(solicitud, respuesta, user["id"])
         return user
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/auth/login", response_model=UserProfile)
-def auth_login(datos: UserLogin):
+def auth_login(datos: UserLogin, solicitud: Request, respuesta: Response):
+    validar_origen(solicitud)
     user = autenticar_usuario_bd(datos.username, datos.password)
     if not user:
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+    iniciar_sesion(solicitud, respuesta, user["id"])
     return user
+
+
+@app.get("/api/auth/sesion", response_model=UserProfile)
+def auth_sesion(usuario: UsuarioActual, respuesta: Response):
+    respuesta.headers["Cache-Control"] = "no-store"
+    return usuario
+
+
+@app.post("/api/auth/salir", status_code=204)
+async def auth_salir(solicitud: Request, respuesta: Response):
+    validar_origen(solicitud)
+    token = solicitud.cookies.get(COOKIE_SESION)
+    revocar_sesion(token)
+    if token:
+        huella = huella_token(token)
+        for ws, (_, _, huella_ws) in list(conexiones.items()):
+            if huella_ws == huella:
+                try:
+                    await ws.close(code=1008)
+                except (RuntimeError, WebSocketDisconnect):
+                    pass
+    respuesta.delete_cookie(COOKIE_SESION)
+    respuesta.headers["Cache-Control"] = "no-store"
 
 
 # -------------------------------------------------------------
 # GESTIÓN DE REUNIONES PENDIENTES, ENLACES Y PLANIFICACIÓN DE SPEECH
 # -------------------------------------------------------------
 @app.get("/api/usuarios/{user_id}/reuniones")
-def obtener_reuniones_usuario(user_id: str):
+def obtener_reuniones_usuario(user_id: str, usuario: UsuarioActual):
+    comprobar_cuenta(user_id, usuario)
     return listar_reuniones_usuario_bd(user_id)
 
 
 @app.post("/api/usuarios/{user_id}/reuniones/guardar")
-def guardar_enlace_reunion(user_id: str, datos: SaveMeetingLinkRequest):
+def guardar_enlace_reunion(user_id: str, datos: SaveMeetingLinkRequest, usuario: UsuarioActual):
+    comprobar_cuenta(user_id, usuario)
     guardar_enlace_o_asistencia_bd(user_id, datos.codigo.upper(), datos.nombre, datos.confirmado)
     return {"status": "ok"}
 
 
 @app.post("/api/usuarios/{user_id}/reuniones/{codigo}/speech")
-def guardar_speech_planificado(user_id: str, codigo: str, datos: SpeechPlanRequest):
+def guardar_speech_planificado(user_id: str, codigo: str, datos: SpeechPlanRequest, usuario: UsuarioActual):
+    comprobar_cuenta(user_id, usuario)
     guardar_speech_reunion_bd(user_id, codigo.upper(), datos.speech)
     return {"status": "ok"}
 
@@ -92,31 +140,30 @@ def guardar_speech_planificado(user_id: str, codigo: str, datos: SpeechPlanReque
 # RUTAS DE SALAS Y AGENDA
 # -------------------------------------------------------------
 @app.post("/api/salas", response_model=RoomState)
-def crear_sala(datos: RoomCreate):
+def crear_sala(datos: RoomCreate, usuario: UsuarioActual):
     sala = room_manager.crear_sala(
         nombre=datos.nombre,
         agenda_titulos=datos.agenda,
         estilo_moderacion=datos.estilo_moderacion,
-        anfitrion_id=datos.anfitrion_id or "",
-        anfitrion_nombre=datos.anfitrion_nombre or "",
+        anfitrion_id=usuario.id,
+        anfitrion_nombre=usuario.nombre,
         fecha_programada=datos.fecha_programada or ""
     )
 
-    if datos.anfitrion_id:
-        guardar_reunion_bd(
-            codigo=sala.codigo,
-            nombre=sala.nombre,
-            anfitrion_id=datos.anfitrion_id,
-            anfitrion_nombre=datos.anfitrion_nombre or "Facilitador",
-            agenda=datos.agenda,
-            fecha_programada=datos.fecha_programada or ""
-        )
+    guardar_reunion_bd(
+        codigo=sala.codigo,
+        nombre=sala.nombre,
+        anfitrion_id=usuario.id,
+        anfitrion_nombre=usuario.nombre,
+        agenda=datos.agenda,
+        fecha_programada=datos.fecha_programada or ""
+    )
 
     return sala
 
 
 @app.get("/api/salas", response_model=List[Dict[str, Any]])
-def listar_salas():
+def listar_salas(usuario: UsuarioActual):
     return [
         {
             "codigo": r.codigo,
@@ -128,22 +175,18 @@ def listar_salas():
             "indice_equilibrio": r.indice_equilibrio
         }
         for r in room_manager.rooms.values()
+        if usuario.id == r.anfitrion_id or usuario.id in r.participantes
     ]
 
 
 @app.get("/api/salas/{codigo}", response_model=RoomState)
-def obtener_sala(codigo: str):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
-    return sala
+def obtener_sala(codigo: str, usuario: UsuarioActual):
+    return sala_autorizada(codigo, usuario)
 
 
 @app.post("/api/salas/{codigo}/agenda")
-async def agregar_tema_agenda(codigo: str, datos: AgendaAddRequest):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
+async def agregar_tema_agenda(codigo: str, datos: AgendaAddRequest, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
 
     nuevo_tema = room_manager.agregar_tema_agenda(codigo, datos.titulo)
     await room_manager.emitir_evento(codigo, "agenda_actualizada", {
@@ -154,16 +197,16 @@ async def agregar_tema_agenda(codigo: str, datos: AgendaAddRequest):
 
 
 @app.post("/api/salas/{codigo}/unirse", response_model=RoomState)
-async def unirse_a_sala(codigo: str, datos_user: UserProfile):
-    sala = room_manager.unirse_a_sala(codigo, datos_user)
+async def unirse_a_sala(codigo: str, usuario: UsuarioActual):
+    sala = room_manager.unirse_a_sala(codigo, usuario)
     if not sala:
         raise HTTPException(status_code=404, detail="Sala no encontrada")
 
     # Guardar en su historial local de usuario
-    guardar_enlace_o_asistencia_bd(datos_user.id, codigo.upper(), sala.nombre, confirmado=True)
+    guardar_enlace_o_asistencia_bd(usuario.id, codigo.upper(), sala.nombre, confirmado=True)
 
     await room_manager.emitir_evento(codigo, "participante_ingreso", {
-        "participante": sala.participantes[datos_user.id].model_dump(),
+        "participante": sala.participantes[usuario.id].model_dump(),
         "indice_equilibrio": sala.indice_equilibrio
     })
     return sala
@@ -173,26 +216,26 @@ async def unirse_a_sala(codigo: str, datos_user: UserProfile):
 # FUNCIÓN EXCLUSIVA DEL ANFITRIÓN: INVITAR A PARTICIPAR
 # -------------------------------------------------------------
 @app.post("/api/salas/{codigo}/invitar-participante")
-async def invitar_participante(codigo: str, anfitrion_id: str, datos: InviteParticipantRequest):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
-
-    # Validar que quien invoca sea anfitrión (ya sea registrado en sala o por anfitrion_id)
-    solicitante = sala.participantes.get(anfitrion_id)
-    es_anfitrion = (solicitante and solicitante.es_anfitrion) or (sala.anfitrion_id == anfitrion_id)
-    if not es_anfitrion:
-        raise HTTPException(status_code=403, detail="Solo los anfitriones de la sala pueden invitar a participar.")
-
-    nombre_anfitrion = solicitante.nombre if solicitante else (sala.anfitrion_nombre or "Anfitrión")
-
-    # Emitir evento privado por WebSocket dirigido al participante invitado
-    await room_manager.emitir_evento(codigo, "invitacion_anfitrion", {
-        "destinatario_id": datos.participante_id,
-        "destinatario_nombre": datos.participante_nombre,
-        "anfitrion_nombre": nombre_anfitrion,
-        "tema_titulo": datos.tema_titulo
-    })
+async def invitar_participante(codigo: str, datos: InviteParticipantRequest, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    participante = sala.participantes.get(datos.participante_id)
+    if not participante:
+        raise HTTPException(status_code=404, detail="Participante no encontrado.")
+    entregada = False
+    for ws, (codigo_ws, usuario_ws, _) in list(conexiones.items()):
+        if codigo_ws == sala.codigo and usuario_ws == participante.id:
+            try:
+                await ws.send_json({"tipo": "invitacion_anfitrion", "datos": {
+                    "destinatario_id": participante.id,
+                    "destinatario_nombre": participante.nombre,
+                    "anfitrion_nombre": usuario.nombre,
+                    "tema_titulo": datos.tema_titulo,
+                }})
+                entregada = True
+            except (RuntimeError, WebSocketDisconnect):
+                continue
+    if not entregada:
+        raise HTTPException(status_code=409, detail="El participante se ha desconectado.")
     return {"status": "ok", "mensaje": "Invitación enviada en privado."}
 
 
@@ -200,12 +243,10 @@ async def invitar_participante(codigo: str, anfitrion_id: str, datos: InvitePart
 # CHAT GRUPAL VS. APORTES OFICIALES
 # -------------------------------------------------------------
 @app.post("/api/salas/{codigo}/chat")
-async def enviar_mensaje_chat_grupal(codigo: str, user_id: str, datos: ChatMessageCreate):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
+async def enviar_mensaje_chat_grupal(codigo: str, datos: ChatMessageCreate, usuario: UsuarioActual):
+    sala_autorizada(codigo, usuario)
 
-    mensaje = room_manager.registrar_mensaje_chat(codigo, user_id, datos.texto)
+    mensaje = room_manager.registrar_mensaje_chat(codigo, usuario.id, datos.texto)
     await room_manager.emitir_evento(codigo, "nuevo_mensaje_chat", {
         "mensaje": mensaje
     })
@@ -213,14 +254,12 @@ async def enviar_mensaje_chat_grupal(codigo: str, user_id: str, datos: ChatMessa
 
 
 @app.post("/api/salas/{codigo}/aportes")
-async def registrar_aporte(codigo: str, user_id: str, datos: ContributionCreate):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
+async def registrar_aporte(codigo: str, datos: ContributionCreate, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario)
 
     aporte = room_manager.registrar_aporte(
         codigo=codigo,
-        user_id=user_id,
+        user_id=usuario.id,
         titulo=datos.titulo,
         texto=datos.texto,
         puntos_clave=datos.puntos_clave,
@@ -238,10 +277,8 @@ async def registrar_aporte(codigo: str, user_id: str, datos: ContributionCreate)
 
 
 @app.post("/api/salas/{codigo}/siguiente-tema")
-async def avanzar_siguiente_tema(codigo: str):
-    sala = room_manager.obtener_sala(codigo)
-    if not sala:
-        raise HTTPException(status_code=404, detail="Sala no encontrada")
+async def avanzar_siguiente_tema(codigo: str, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
 
     nuevo_tema = room_manager.siguiente_tema(codigo)
     await room_manager.emitir_evento(codigo, "cambio_tema", {
@@ -254,7 +291,7 @@ async def avanzar_siguiente_tema(codigo: str):
 # -------------------------------------------------------------
 # CHAT Y FORMATO EDITABLE CON AGENTE DE IA (GEMINI 3.8 FLASH)
 # -------------------------------------------------------------
-@app.post("/api/ia/chat-agente")
+@app.post("/api/ia/chat-agente", dependencies=[Depends(usuario_autenticado)])
 def chat_simple_con_agente(datos: AgentChatRequest):
     respuesta = llm_service.chat_simple_agente(
         tema_actual=datos.tema_actual,
@@ -266,7 +303,7 @@ def chat_simple_con_agente(datos: AgentChatRequest):
     return {"status": "ok", "respuesta": respuesta}
 
 
-@app.post("/api/ia/generar-formato-aporte")
+@app.post("/api/ia/generar-formato-aporte", dependencies=[Depends(usuario_autenticado)])
 def generar_formato_aporte(datos: GenerateContributionFormatRequest):
     formato = llm_service.generar_formato_aporte(
         tema_actual=datos.tema_actual,
@@ -278,7 +315,7 @@ def generar_formato_aporte(datos: GenerateContributionFormatRequest):
     return {"status": "ok", "formato": formato}
 
 
-@app.post("/api/ia/revisar-formato-aporte")
+@app.post("/api/ia/revisar-formato-aporte", dependencies=[Depends(usuario_autenticado)])
 def revisar_formato_aporte(datos: ReviewContributionFormatRequest):
     revision = llm_service.revisar_formato_aporte(
         tema_actual=datos.tema_actual,
@@ -290,7 +327,7 @@ def revisar_formato_aporte(datos: ReviewContributionFormatRequest):
     return {"status": "ok", "revision": revision}
 
 
-@app.post("/api/ia/asistir-speech")
+@app.post("/api/ia/asistir-speech", dependencies=[Depends(usuario_autenticado)])
 def asistir_speech_preparacion(datos: SpeechAssistRequest):
     resultado = llm_service.asistir_speech_preparacion(
         nombre_reunion=datos.nombre_reunion,
@@ -302,7 +339,7 @@ def asistir_speech_preparacion(datos: SpeechAssistRequest):
     return {"status": "ok", "asistencia": resultado}
 
 
-@app.post("/api/ia/minuta")
+@app.post("/api/ia/minuta", dependencies=[Depends(usuario_autenticado)])
 def generar_minuta_reunion(req: SummaryPromptRequest):
     minuta = llm_service.generar_minuta_reunion(
         nombre_sala=req.nombre_sala,
@@ -318,24 +355,46 @@ def generar_minuta_reunion(req: SummaryPromptRequest):
 @app.websocket("/ws/sala/{codigo}")
 async def websocket_sala(websocket: WebSocket, codigo: str):
     codigo = codigo.upper()
+    origen = websocket.headers.get("origin")
+    protocolo = "https" if websocket.url.scheme == "wss" else "http"
+    if origen and origen != f"{protocolo}://{websocket.url.netloc}":
+        await websocket.close(code=1008)
+        return
+
+    token = websocket.cookies.get(COOKIE_SESION)
+    sesion = buscar_sesion(token)
+    if not sesion:
+        await websocket.close(code=1008)
+        return
+    usuario, vence_en = sesion
+    sala = room_manager.obtener_sala(codigo)
+    if not sala or usuario.id not in sala.participantes:
+        await websocket.close(code=1008)
+        return
+
     await room_manager.conectar_ws(codigo, websocket)
+    conexiones[websocket] = (codigo, usuario.id, huella_token(token))
     try:
         while True:
-            datos = await websocket.receive_json()
-            tipo = datos.get("tipo")
-            payload = datos.get("datos", {})
-
-            if tipo == "alternar_mano":
-                user_id = payload.get("user_id")
+            datos = await asyncio.wait_for(websocket.receive_json(), max(0, vence_en - time.time()))
+            if not buscar_sesion(token):
+                await websocket.close(code=1008)
+                break
+            if isinstance(datos, dict) and datos.get("tipo") == "alternar_mano":
                 sala = room_manager.obtener_sala(codigo)
-                if sala and user_id in sala.participantes:
-                    p = sala.participantes[user_id]
+                if sala and usuario.id in sala.participantes:
+                    p = sala.participantes[usuario.id]
                     p.mano_levantada = not p.mano_levantada
                     await room_manager.emitir_evento(codigo, "estado_mano", {
-                        "user_id": user_id,
+                        "user_id": usuario.id,
                         "mano_levantada": p.mano_levantada
                     })
     except WebSocketDisconnect:
+        pass
+    except (asyncio.TimeoutError, ValueError):
+        await websocket.close(code=1008)
+    finally:
+        conexiones.pop(websocket, None)
         room_manager.desconectar_ws(codigo, websocket)
 
 

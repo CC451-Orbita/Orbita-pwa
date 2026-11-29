@@ -12,7 +12,7 @@ export default {
     const texto = this.mensajeChatInput.trim();
     this.mensajeChatInput = "";
     try {
-      await orbitaApi.enviarMensajeChat(this.salaActual.codigo, this.usuario.id, texto);
+      await orbitaApi.enviarMensajeChat(this.salaActual.codigo, texto);
     } catch (err) {
       console.error("Error enviando mensaje al chat:", err);
     }
@@ -146,7 +146,7 @@ export default {
     this.publicandoAporte = true;
     this.errorAporte = "";
     try {
-      await orbitaApi.enviarAporte(this.salaActual.codigo, this.usuario.id, {
+      await orbitaApi.enviarAporte(this.salaActual.codigo, {
         titulo: this.formatoAporteBorrador.titulo.trim() || "Propuesta",
         texto,
         puntos_clave: this.formatoAporteBorrador.puntos_clave,

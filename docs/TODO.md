@@ -10,7 +10,6 @@ Tareas conocidas que faltan para completar la app. Al terminar una, se borra de 
 
 ## Seguridad
 
-- **Autorización de sesión.** Varias rutas de la API y el WebSocket no verifican quién hace la petición. Añadir un token de sesión y comprobarlo en el servidor.
 - **Acta sin sanear.** El acta se convierte de Markdown a HTML con `marked` y se inserta con `x-html` (`minutaHtml()` en `src/app/reunion.js`). Como el texto viene de Gemini, conviene sanearlo (por ejemplo, con DOMPurify) antes de mostrarlo.
 
 ## Interfaz

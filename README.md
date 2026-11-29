@@ -23,7 +23,7 @@ Abre <http://127.0.0.1:8000>. La interfaz se compila con Vite en `frontend/dist/
 3. El sistema solar calcula porcentajes con los segundos declarados por cada aporte. La interfaz asigna 8 s al publicar un aporte formal. El dictado llena campos de texto y la aplicación carece de identificación automática de hablantes.
 4. El asistente prepara borradores de aportes y minutas con Gemini. Esta versión usa plantillas cuando falla la consulta o falta la clave. Las minutas deben revisarse antes de usarlas como acta.
 
-La aplicación web actual carece de manifiesto y service worker. El inicio de sesión comprueba la contraseña, pero varias rutas y el WebSocket carecen de autorización de sesión. Usa cuentas de prueba en un entorno local.
+La aplicación web actual carece de manifiesto y service worker. La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas. Las cuentas existentes pueden volver a iniciar sesión con sus credenciales.
 
 ## Pruebas
 
