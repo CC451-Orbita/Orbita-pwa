@@ -5,65 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Órbita – Videoconferencias colaborativas e inclusivas</title>
 
-  <!-- Tipografía: Atkinson Hyperlegible Next, diseñada para lectores con baja visión -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@200..800&display=swap">
+  <meta name="description" content="Órbita muestra cómo se reparte la palabra en una reunión y ayuda a preparar y publicar aportes.">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 
-  <!-- Tailwind CSS con la paleta «carta celeste» -->
-  <script src="vendor/tailwind/tailwind.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Atkinson Hyperlegible Next"', 'system-ui', 'sans-serif']
-          },
-          // Tamaños pequeños algo mayores: la interfaz usa mucho text-xs
-          fontSize: {
-            xs: ['0.8125rem', { lineHeight: '1.25rem' }],
-            sm: ['0.9375rem', { lineHeight: '1.4rem' }]
-          },
-          colors: {
-            noche: '#070c1a',        // Espacio profundo: fondo
-            superficie: '#0e1628',   // Paneles sobre el fondo
-            trazo: '#22304d',        // Bordes y líneas
-            tinta: '#eaf0fa',        // Texto principal
-            'tinta-oscura': '#1b1405', // Texto sobre azafrán
-            sol: { DEFAULT: '#f2a93b', claro: '#f7c46e' }, // Azafrán: el tema y la acción principal
-            equilibrio: '#cdd8ee',   // Anillo de reparto equilibrado
-            // Grises teñidos de azul espacio: todo el «slate» de la interfaz entona con el fondo
-            slate: {
-              50: '#f4f6fb', 100: '#e8edf6', 200: '#d5dcea', 300: '#b9c4da', 400: '#9aa8c4',
-              500: '#7d8db0', 600: '#3a4a6b', 700: '#25334f', 800: '#172238', 900: '#0e1628', 950: '#070c1a'
-            },
-            // Azul estelar para acentos secundarios (enlaces, etiquetas de tema)
-            sky: {
-              50: '#f5f9ff', 100: '#ebf2ff', 200: '#d6e4ff', 300: '#b8d0ff', 400: '#8fb6ff',
-              500: '#6c9cf5', 600: '#5582e0', 700: '#4269bd', 800: '#34528f', 900: '#273f6d', 950: '#1a2a4a'
-            }
-          }
-        }
-      }
-    }
-  </script>
-
-  <!-- Librerías de la comunidad (D3, Marked, Confetti, Lucide, Alpine) -->
-  <script src="vendor/d3/d3.min.js"></script>
-  <script src="vendor/marked/marked.min.js"></script>
-  <script src="vendor/confetti/confetti.min.js"></script>
-  <script src="vendor/lucide/lucide.min.js"></script>
-  <script defer src="vendor/alpine/alpine.min.js"></script>
-
-  <!-- Estilos y módulos -->
-  <link rel="stylesheet" href="css/orbita.css">
-  <script src="js/api.js"></script>
-  <script src="js/astros.js"></script>
-  <script src="js/orbits_d3.js"></script>
-  <script src="js/portada.js" defer></script>
-  <script src="js/cielo.js" defer></script>
-  <script src="js/app.js"></script>
+  <!-- Estilos, tipografía y módulos: los compila Vite (src/main.js) -->
+  <script type="module" src="/src/main.js"></script>
 </head>
 
 <body class="min-h-screen flex flex-col font-sans" x-data="orbitaApp" @keydown.escape.window="mostrarModalAccesibilidad = false; mostrarModalGuardarEnlace = false">
@@ -86,13 +32,13 @@
     </a>
 
     <!-- Menú de usuario y accesibilidad con menú desplegable -->
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2 min-w-0">
       <template x-if="usuario">
         <div class="relative" x-data="{ abierto: false }" @click.outside="abierto = false">
           <button @click="abierto = !abierto"
                   class="boton boton-secundario boton-compacto" :aria-expanded="abierto" aria-haspopup="true">
             <span class="w-2.5 h-2.5 rounded-full" :style="`background-color: ${usuario.color}`"></span>
-            <span x-text="usuario.nombre" class="text-slate-200"></span>
+            <span x-text="usuario.nombre" class="text-slate-200 truncate max-w-[9rem] sm:max-w-[14rem]"></span>
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
           </button>
 
@@ -127,6 +73,7 @@
 
   <!-- ================= CONTENEDOR PRINCIPAL ================= -->
   <main class="flex-1 w-full flex flex-col justify-center max-w-7xl mx-auto p-4 sm:p-6">
+    <h1 class="sr-only">Órbita</h1>
 
     <!-- 1. PANTALLA: BIENVENIDA -->
     <section x-show="vista === 'bienvenida'" class="portada" x-transition.opacity>
@@ -169,25 +116,25 @@
           </button>
           <button class="flex-1 pb-2.5 text-xs font-bold text-center border-b-2 transition"
                   :class="modoAuth === 'registro' ? 'border-sol text-white' : 'border-transparent text-slate-400 hover:text-white'"
-                  @click="modoAuth = 'registro'; errorAuth = ''">
+                  @click="modoAuth = 'registro'; errorAuth = ''; limpiarErroresRegistro()">
             Crear cuenta
           </button>
         </div>
 
         <template x-if="errorAuth">
-          <div class="mb-4 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs" x-text="errorAuth"></div>
+          <div role="alert" class="mb-4 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs" x-text="errorAuth"></div>
         </template>
 
         <!-- Formulario Login -->
         <form x-show="modoAuth === 'login'" @submit.prevent="ejecutarLogin()" class="space-y-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Usuario:</label>
-            <input type="text" x-model="authForm.loginUser" required placeholder="ej. gabriel"
+            <label for="acceso-usuario" class="block text-xs font-semibold text-slate-300 mb-1">Usuario</label>
+            <input id="acceso-usuario" autocomplete="username" type="text" x-model="authForm.loginUser" required placeholder="ej. gabriel"
                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Contraseña:</label>
-            <input type="password" x-model="authForm.loginPass" required placeholder="••••••••"
+            <label for="acceso-contrasena" class="block text-xs font-semibold text-slate-300 mb-1">Contraseña</label>
+            <input id="acceso-contrasena" autocomplete="current-password" type="password" x-model="authForm.loginPass" required placeholder="••••••••"
                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
           </div>
           <button type="submit" :disabled="cargandoAuth"
@@ -197,26 +144,30 @@
         </form>
 
         <!-- Formulario Registro -->
-        <form x-show="modoAuth === 'registro'" @submit.prevent="ejecutarRegistro()" class="space-y-3">
+        <form x-show="modoAuth === 'registro'" @submit.prevent="ejecutarRegistro()" novalidate class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre de usuario:</label>
-            <input type="text" x-model="authForm.regUser" required placeholder="ej. anngie"
+            <label for="registro-usuario" class="block text-xs font-semibold text-slate-300 mb-1">Nombre de usuario</label>
+            <input id="registro-usuario" autocomplete="username" maxlength="30" :aria-invalid="!!erroresRegistro.usuario" aria-describedby="registro-usuario-ayuda registro-usuario-error" type="text" x-model="authForm.regUser" required placeholder="ej. anngie"
                    class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
+            <p id="registro-usuario-ayuda" class="mt-1 text-xs text-slate-400" x-show="!erroresRegistro.usuario">Entre 3 y 30 caracteres.</p>
+            <p id="registro-usuario-error" class="mt-1 text-xs text-rose-300" x-show="erroresRegistro.usuario" x-text="erroresRegistro.usuario"></p>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Contraseña:</label>
-            <input type="password" x-model="authForm.regPass" required placeholder="Mínimo 4 caracteres"
+            <label for="registro-contrasena" class="block text-xs font-semibold text-slate-300 mb-1">Contraseña</label>
+            <input id="registro-contrasena" autocomplete="new-password" maxlength="64" :aria-invalid="!!erroresRegistro.contrasena" aria-describedby="registro-contrasena-error" type="password" x-model="authForm.regPass" required placeholder="Mínimo 4 caracteres"
                    class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
+            <p id="registro-contrasena-error" class="mt-1 text-xs text-rose-300" x-show="erroresRegistro.contrasena" x-text="erroresRegistro.contrasena"></p>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre visible o cargo:</label>
-            <input type="text" x-model="authForm.regNombre" required placeholder="ej. Anngie Salazar"
+            <label for="registro-nombre" class="block text-xs font-semibold text-slate-300 mb-1">Nombre visible o cargo</label>
+            <input id="registro-nombre" maxlength="50" :aria-invalid="!!erroresRegistro.nombre" aria-describedby="registro-nombre-error" type="text" x-model="authForm.regNombre" required placeholder="ej. Anngie Salazar"
                    class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
+            <p id="registro-nombre-error" class="mt-1 text-xs text-rose-300" x-show="erroresRegistro.nombre" x-text="erroresRegistro.nombre"></p>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Color orbital:</label>
-              <select x-model="authForm.regColor" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
+              <label for="registro-color" class="block text-xs font-semibold text-slate-300 mb-1">Color orbital</label>
+              <select id="registro-color" x-model="authForm.regColor" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
                 <option value="#0ea5e9">Azul acero</option>
                 <option value="#0284c7">Cian profundo</option>
                 <option value="#059669">Verde esmeralda</option>
@@ -225,8 +176,8 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Canal:</label>
-              <select x-model="authForm.regCanal" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
+              <label for="registro-canal" class="block text-xs font-semibold text-slate-300 mb-1">Canal</label>
+              <select id="registro-canal" x-model="authForm.regCanal" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
                 <option value="texto">Texto y notas</option>
                 <option value="voz">Voz en llamada</option>
               </select>
@@ -247,7 +198,7 @@
           <h2 class="titulo-pantalla mb-1">Mis reuniones y deliberaciones</h2>
           <p class="text-xs text-slate-400">Accede a tus sesiones programadas, planifica tus intervenciones o crea una nueva sala.</p>
         </div>
-        <div class="flex gap-2 shrink-0 whitespace-nowrap">
+        <div class="flex flex-wrap gap-2">
           <button class="boton boton-secundario"
                   @click="mostrarModalGuardarEnlace = true">
             <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
@@ -263,8 +214,8 @@
 
       <!-- Barra rápida de acceso por código -->
       <div class="tarjeta-vidrio rounded-xl p-3 mb-6 flex gap-2.5">
-        <input type="text" x-ref="inputCodigo" placeholder="Código de sala (ej. ORB-4821)"
-               class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white uppercase text-xs focus:outline-none focus:border-sol font-mono">
+        <input type="text" x-ref="inputCodigo" size="1" aria-label="Código de sala" placeholder="Código de sala (ej. ORB-4821)"
+               class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white uppercase text-xs focus:outline-none focus:border-sol font-mono">
         <button class="boton boton-primario"
                 @click="ingresarASala($refs.inputCodigo.value.trim())">
           Conectar
@@ -339,20 +290,20 @@
 
         <form @submit.prevent="crearSala($refs.crearNombre.value, $refs.crearAgenda.value, 'suave')" class="space-y-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre de la sesión:</label>
-            <input type="text" x-ref="crearNombre" required placeholder="Ej. Revisión de Arquitectura de Sistemas"
+            <label for="sala-nombre" class="block text-xs font-semibold text-slate-300 mb-1">Nombre de la sesión</label>
+            <input id="sala-nombre" type="text" x-ref="crearNombre" required placeholder="Ej. Revisión de Arquitectura de Sistemas"
                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-sol text-xs">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Fecha u horario programado (opcional):</label>
-            <input type="text" x-model="fechaProgramadaInput" placeholder="Ej. Hoy 15:00 hrs o 2026-11-20 10:00"
+            <label for="sala-fecha" class="block text-xs font-semibold text-slate-300 mb-1">Fecha u horario programado (opcional)</label>
+            <input id="sala-fecha" type="text" x-model="fechaProgramadaInput" placeholder="Ej. Hoy 15:00 hrs o 2026-11-20 10:00"
                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-sol text-xs">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Agenda inicial (un punto por línea):</label>
-            <textarea x-ref="crearAgenda" rows="3" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-sol text-xs">Alineación y contexto inicial
+            <label for="sala-agenda" class="block text-xs font-semibold text-slate-300 mb-1">Agenda inicial (un punto por línea)</label>
+            <textarea id="sala-agenda" x-ref="crearAgenda" rows="3" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-sol text-xs">Alineación y contexto inicial
 Discusión de propuestas
 Acuerdos y cierre</textarea>
           </div>
@@ -386,8 +337,8 @@ Acuerdos y cierre</textarea>
         <div class="space-y-4">
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-semibold text-slate-300">
-                Tu speech, argumentos y notas de intervención:
+              <label for="speech-texto" class="block text-xs font-semibold text-slate-300">
+                Tu speech, argumentos y notas de intervención
               </label>
               <div class="flex items-center gap-2">
                 <button type="button" @click="alternarDictadoPorVoz('speech')"
@@ -405,7 +356,7 @@ Acuerdos y cierre</textarea>
             <p class="text-xs text-slate-400 mb-2">
               Escribe tus ideas clave o pide al agente que redacte y optimice una propuesta estructurada.
             </p>
-            <textarea x-model="speechPlanTexto" rows="6" placeholder="Escribe aquí tu discurso, argumentos centrales, datos de respaldo o propuestas que deseas plantear en la reunión..."
+            <textarea id="speech-texto" x-model="speechPlanTexto" rows="6" placeholder="Escribe aquí tu discurso, argumentos centrales, datos de respaldo o propuestas que deseas plantear en la reunión..."
                       class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-sol text-xs leading-relaxed font-sans"></textarea>
           </div>
 
@@ -433,12 +384,12 @@ Acuerdos y cierre</textarea>
             </div>
 
             <div class="flex gap-1.5 pt-1">
-              <input type="text" x-model="solicitudIaSpeechInput" placeholder="O escribe una instrucción específica para la IA..."
+              <input type="text" x-model="solicitudIaSpeechInput" aria-label="Instrucción para el asistente" placeholder="O escribe una instrucción específica para la IA..."
                      class="flex-1 px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-sol">
               <button type="button" @click="alternarDictadoPorVoz('speech_instruccion')"
                       class="px-2 py-1.5 rounded-lg border text-xs transition"
                       :class="dictandoEn === 'speech_instruccion' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'"
-                      title="Dictar instrucción por voz">
+                      title="Dictar instrucción por voz" aria-label="Dictar instrucción por voz">
                 <i data-lucide="mic" class="w-3.5 h-3.5"></i>
               </button>
               <button @click="asistirSpeechConIa()" :disabled="cargandoIaSpeech"
@@ -509,7 +460,7 @@ Acuerdos y cierre</textarea>
 
         <!-- Formulario desplegable para nuevo tema -->
         <div x-show="mostrarAgregarTema" x-transition class="mb-3 p-2.5 rounded-lg bg-slate-900 border border-slate-700 flex gap-2">
-          <input type="text" x-model="nuevoTemaInput" placeholder="Nuevo tema de deliberación..."
+          <input type="text" x-model="nuevoTemaInput" aria-label="Nuevo tema de la agenda" placeholder="Nuevo tema de deliberación..."
                  class="flex-1 px-2.5 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-white focus:outline-none">
           <button @click="agregarTema()" class="boton boton-primario boton-compacto">
             Guardar
@@ -769,15 +720,15 @@ Acuerdos y cierre</textarea>
               </template>
             </div>
             <form @submit.prevent="enviarMensajeChatGrupal()" class="flex gap-1.5">
-              <input type="text" x-model="mensajeChatInput" placeholder="Mensaje para el equipo..."
+              <input type="text" x-model="mensajeChatInput" aria-label="Mensaje para el equipo" placeholder="Mensaje para el equipo..."
                      class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-sol">
               <button type="button" @click="alternarDictadoPorVoz('chat')"
                       class="px-2 py-1.5 rounded-lg border text-xs transition"
                       :class="dictandoEn === 'chat' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'"
-                      title="Dictar mensaje por voz">
+                      title="Dictar mensaje por voz" aria-label="Dictar mensaje por voz">
                 <i data-lucide="mic" class="w-3.5 h-3.5"></i>
               </button>
-              <button type="submit" class="boton boton-primario boton-cuadrado">
+              <button type="submit" class="boton boton-primario boton-cuadrado" aria-label="Enviar mensaje" title="Enviar mensaje">
                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
               </button>
             </form>
@@ -813,15 +764,15 @@ Acuerdos y cierre</textarea>
 
               <!-- Formulario de chat simple con opción de voz -->
               <form @submit.prevent="enviarMensajeAgente()" class="flex gap-1.5">
-                <input type="text" x-model="mensajeAgenteInput" placeholder="Pregunta o debate una idea con el agente..."
+                <input type="text" x-model="mensajeAgenteInput" aria-label="Pregunta para el agente" placeholder="Pregunta o debate una idea con el agente..."
                        class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-sol">
                 <button type="button" @click="alternarDictadoPorVoz('agente')"
                         class="px-2 py-1.5 rounded-lg border text-xs transition"
                         :class="dictandoEn === 'agente' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'"
-                        title="Dictar al agente por voz">
+                        title="Dictar al agente por voz" aria-label="Dictar al agente por voz">
                   <i data-lucide="mic" class="w-3.5 h-3.5"></i>
                 </button>
-                <button type="submit" :disabled="cargandoAgente" class="boton boton-primario boton-cuadrado">
+                <button type="submit" :disabled="cargandoAgente" class="boton boton-primario boton-cuadrado" aria-label="Enviar al agente" title="Enviar al agente">
                   <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                 </button>
               </form>
@@ -853,7 +804,7 @@ Acuerdos y cierre</textarea>
             </div>
 
             <div>
-              <textarea x-model="speechPlanTexto" rows="5" placeholder="Escribe o revisa aquí tus argumentos para la sesión..."
+              <textarea x-model="speechPlanTexto" rows="5" aria-label="Tu speech" placeholder="Escribe o revisa aquí tus argumentos para la sesión..."
                         class="w-full px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-sol leading-relaxed"></textarea>
             </div>
 
@@ -905,7 +856,7 @@ Acuerdos y cierre</textarea>
             </div>
 
             <div x-show="mostrarAgregarTema" x-transition class="mb-2.5 p-2 rounded-lg bg-slate-900 border border-slate-700 space-y-1.5">
-              <input type="text" x-model="nuevoTemaInput" placeholder="Título del nuevo tema..."
+              <input type="text" x-model="nuevoTemaInput" aria-label="Nuevo tema de la agenda" placeholder="Título del nuevo tema..."
                      class="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-white">
               <button @click="agregarTema()" class="boton boton-primario boton-compacto w-full">
                 Guardar tema
@@ -968,8 +919,8 @@ Acuerdos y cierre</textarea>
             </div>
             <div class="flex gap-1.5">
               <input id="punto-clave-aporte" type="text" @keydown.enter.prevent="agregarPuntoClave()" x-model="nuevoPuntoClaveInput" placeholder="Añadir punto medible..."
-                     class="flex-1 px-2 py-1 bg-slate-900 border border-slate-800 rounded text-xs text-white">
-              <button type="button" aria-label="Añadir punto clave" @click="agregarPuntoClave()" class="px-2 py-1 bg-slate-800 text-slate-300 rounded text-xs">
+                     class="flex-1 min-w-0 px-2 py-1 bg-slate-900 border border-slate-800 rounded text-xs text-white">
+              <button type="button" aria-label="Añadir punto clave" @click="agregarPuntoClave()" class="boton boton-secundario boton-cuadrado" title="Añadir punto clave">
                 +
               </button>
             </div>
@@ -993,7 +944,7 @@ Acuerdos y cierre</textarea>
           </template>
 
           <p x-show="errorAporte" role="alert" class="text-rose-300 text-sm" x-text="errorAporte"></p>
-          <div class="flex gap-2 pt-2 border-t border-slate-800">
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
             <button type="button" @click="solicitarRevisionAgente()" :disabled="cargandoFormatoAporte || publicandoAporte || !formatoAporteBorrador.contenido.trim()"
                     class="boton boton-secundario flex-1">
               Revisar con Gemini
@@ -1065,9 +1016,9 @@ Acuerdos y cierre</textarea>
         <template x-if="!cargandoMinuta">
           <div>
             <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs leading-relaxed prose prose-invert max-w-none mb-5"
-                 x-html="marked.parse(minutaGeneradaMarkdown)"></div>
+                 x-html="minutaHtml()"></div>
 
-            <div class="flex gap-2.5">
+            <div class="flex flex-wrap gap-2.5">
               <button class="boton boton-primario flex-1"
                       @click="navigator.clipboard.writeText(minutaGeneradaMarkdown); alert('Minuta copiada');">
                 Copiar minuta
@@ -1138,13 +1089,13 @@ Acuerdos y cierre</textarea>
 
       <form @submit.prevent="guardarEnlaceManual()" class="space-y-3 mb-2">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Código o enlace de la reunión:</label>
-          <input type="text" x-model="codigoGuardarInput" required placeholder="Ej. ORB-7842"
+          <label for="enlace-codigo" class="block text-xs font-semibold text-slate-300 mb-1">Código o enlace de la reunión</label>
+          <input id="enlace-codigo" type="text" x-model="codigoGuardarInput" required placeholder="Ej. ORB-7842"
                  class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs uppercase focus:outline-none focus:border-sol">
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre o referencia de la sesión (opcional):</label>
-          <input type="text" x-model="nombreGuardarInput" placeholder="Ej. Comité Directivo de Proyecto"
+          <label for="enlace-nombre" class="block text-xs font-semibold text-slate-300 mb-1">Nombre o referencia de la sesión (opcional)</label>
+          <input id="enlace-nombre" type="text" x-model="nombreGuardarInput" placeholder="Ej. Comité Directivo de Proyecto"
                  class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
         </div>
 

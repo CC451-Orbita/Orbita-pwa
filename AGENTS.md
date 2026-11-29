@@ -18,32 +18,42 @@ Aplicación web de CC451 para preparar y compartir aportes en reuniones. Un serv
 ```
 backend/app/     API FastAPI, salas en memoria, base SQLite y servicio de Gemini
 backend/tests/   pruebas con pytest
-frontend/        index.html (Alpine.js + Tailwind), css/orbita.css y js/
-docs/            informes del curso, arquitectura y guía de diseño
+frontend/        interfaz (Alpine.js + Tailwind) compilada con Vite
+docs/            informes del curso, arquitectura, guía de diseño y pendientes
 ```
 
-Módulos del frontend:
+El frontend se compila con Vite: `frontend/index.html` es la plantilla y `frontend/src/main.js` el punto de entrada. Módulos:
 
-- `js/app.js`: estado y lógica de pantallas.
-- `js/api.js`: cliente REST y WebSocket.
-- `js/orbits_d3.js`: sistema solar de la reunión.
-- `js/astros.js`: sol y planetas compartidos.
-- `js/portada.js`: ejemplo interactivo de la portada.
-- `js/cielo.js`: galaxias de fondo.
+- `src/app/`: el componente de Alpine (`orbitaApp`). `estado.js` reúne el estado inicial; los métodos se agrupan por pantalla (`acceso.js`, `reuniones.js`, `salas.js`, `aportes.js`, `reunion.js`, `accesibilidad.js`, `dictado.js` y `base.js`). `index.js` los combina en un solo objeto.
+- `src/api.js`: cliente REST y WebSocket.
+- `src/sistema-solar.js`: sistema solar de la reunión.
+- `src/astros.js`: sol y planetas compartidos.
+- `src/portada.js`: ejemplo interactivo de la portada.
+- `src/cielo.js`: galaxias de fondo.
+- `src/iconos.js`: íconos de Lucide que usa la interfaz. Un ícono nuevo en el HTML se agrega también aquí.
+- `src/css/orbita.css` y `tailwind.config.js`: estilos y tokens de diseño.
 
 ## Ejecutar en local
 
-Desde la raíz del repositorio, con Python 3.10 o posterior:
+Requisitos: Python 3.10 o posterior y Node.js 20 o posterior. Desde la raíz del repositorio:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+(cd frontend && npm install && npm run build)
 .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
 
-La aplicación queda en <http://127.0.0.1:8000>. `.claude/launch.json` tiene la misma configuración para la vista previa de Claude Code. Después de cambiar CSS o JS, recargar forzando la actualización (Ctrl+Shift+R): el navegador guarda en caché los archivos estáticos.
+La aplicación queda en <http://127.0.0.1:8000>: FastAPI sirve la compilación de `frontend/dist/`. Si falta, la portada indica cómo compilarla. `.claude/launch.json` arranca el mismo servidor para la vista previa de Claude Code.
 
-Pruebas: `.venv/bin/python -m pytest backend/tests` (requiere `pytest` y `httpx`). La suite escribe cuentas de prueba en `orbita.db`.
+**Al editar el frontend**, hay dos opciones:
+
+- Volver a ejecutar `npm run build` en `frontend/` y recargar la página.
+- Dejar Uvicorn corriendo y, en otra terminal, ejecutar `cd frontend && npm run dev`, que abre <http://localhost:5173>. Vite recarga los cambios al instante y reenvía `/api` y `/ws` al puerto 8000.
+
+`frontend/dist/` y `frontend/node_modules/` no se suben al repositorio.
+
+Pruebas del backend: `.venv/bin/pip install pytest httpx` y `.venv/bin/python -m pytest backend/tests`. La suite escribe cuentas de prueba en `orbita.db`.
 
 ## Trabajo en conjunto
 

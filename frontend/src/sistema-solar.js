@@ -1,5 +1,5 @@
 /**
- * orbits_d3.js — Sistema solar de la reunión.
+ * sistema-solar.js — Sistema solar de la reunión.
  *
  * Cada participante es un planeta alrededor del tema (el sol). El radio sigue la
  * regla rEq · √(cuota ideal / cuota real): quien aporta más se acerca al sol.
@@ -7,6 +7,7 @@
  * que entra a la sala llega como un cometa. El sol y los planetas se dibujan con
  * astros.js, que orienta la luz de cada planeta hacia el sol.
  */
+import { Astros } from "./astros.js";
 
 const PREFIJO_RADAR = "radar";
 const DURACION_CAMBIO = 1800;
@@ -17,7 +18,7 @@ function suavizar(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-class D3OrbitalSystem {
+export class SistemaSolar {
   constructor(contenedorId, opciones = {}) {
     this.contenedorId = contenedorId;
     this.opciones = Object.assign({
@@ -48,7 +49,7 @@ class D3OrbitalSystem {
     if (!contenedor) return;
     contenedor.innerHTML = "";
 
-    const { el } = window.Astros;
+    const { el } = Astros;
     const { ancho, alto, rEq } = this.opciones;
     this.cx = ancho / 2;
     this.cy = alto / 2;
@@ -59,7 +60,7 @@ class D3OrbitalSystem {
       role: "group",
       "aria-label": "Sistema solar de la reunión: cada planeta es una persona y su distancia al tema indica cuánto ha aportado"
     }, contenedor);
-    this.defs = window.Astros.definir(this.svg, PREFIJO_RADAR);
+    this.defs = Astros.definir(this.svg, PREFIJO_RADAR);
 
     // Anillo de equilibrio: referencia discreta, no una órbita más
     const fondo = el("g", { "aria-hidden": "true" }, this.svg);
@@ -73,7 +74,7 @@ class D3OrbitalSystem {
     }, fondo);
     rotulo.textContent = "equilibrio";
 
-    window.Astros.sol(fondo, this.cx, this.cy, 24, PREFIJO_RADAR);
+    Astros.sol(fondo, this.cx, this.cy, 24, PREFIJO_RADAR);
     const tema = el("text", {
       x: this.cx, y: this.cy + 44, "text-anchor": "middle",
       fill: "var(--sol-claro)", "font-size": 12, opacity: 0.85
@@ -175,7 +176,7 @@ class D3OrbitalSystem {
   }
 
   crearPlaneta(p, esMio) {
-    const { el } = window.Astros;
+    const { el } = Astros;
     const tamano = esMio ? 16 : 13;
     const color = p.color || "#6cb6ff";
 
@@ -190,7 +191,7 @@ class D3OrbitalSystem {
       // Anillo fino que distingue tu planeta
       el("circle", { r: tamano + 5, fill: "none", stroke: "var(--tinta)", "stroke-width": 1.2, opacity: 0.7 }, grupo);
     }
-    const luz = window.Astros.planeta(grupo, color, tamano, PREFIJO_RADAR);
+    const luz = Astros.planeta(grupo, color, tamano, PREFIJO_RADAR);
     const destello = el("circle", { r: tamano * 1.3, fill: "#fff", opacity: 0 }, grupo);
     const etiqueta = el("text", {
       class: "etiqueta-planeta", y: tamano + 17, "text-anchor": "middle",
@@ -266,7 +267,7 @@ class D3OrbitalSystem {
               // Sin cometa: el planeta aparece en su órbita
               opacidad = avance;
             } else {
-              // Llega en espiral desde fuera del radar y frena al entrar en su órbita
+              // Llega en espiral desde fuera del sistema y frena al entrar en su órbita
               const e = 1 - Math.pow(1 - avance, 3);
               radio = 340 + (estado.radio - 340) * e;
               angulo = estado.angulo - 1.3 * (1 - e);
@@ -295,7 +296,7 @@ class D3OrbitalSystem {
           nodos.grupo.setAttribute("opacity", opacidad.toFixed(2));
           nodos.orbita.setAttribute("r", estado.radio.toFixed(1));
           nodos.orbita.setAttribute("opacity", opacidadOrbita.toFixed(3));
-          window.Astros.orientar(nodos.luz, x, y, this.cx, this.cy);
+          Astros.orientar(nodos.luz, x, y, this.cx, this.cy);
         }
       }
 
@@ -309,5 +310,3 @@ class D3OrbitalSystem {
     if (this.animacionId) cancelAnimationFrame(this.animacionId);
   }
 }
-
-window.D3OrbitalSystem = D3OrbitalSystem;

@@ -12,7 +12,7 @@ Toda la interfaz deriva de esa imagen: fondo de espacio profundo, galaxias tenue
 
 ## Paleta
 
-Los valores viven en `frontend/css/orbita.css` (`:root`) y en la configuración de Tailwind de `frontend/index.html`. No se escriben colores sueltos en el marcado: se usan los tokens o las escalas `slate` y `sky` ya ajustadas.
+Los valores viven en `frontend/src/css/orbita.css` (`:root`) y en `frontend/tailwind.config.js`. No se escriben colores sueltos en el marcado: se usan los tokens o las escalas `slate` y `sky` ya ajustadas.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Los valores viven en `frontend/css/orbita.css` (`:root`) y en la configuración 
 
 ## Tipografía
 
-- **Familia única: Atkinson Hyperlegible Next**, diseñada para lectores con baja visión. Se carga desde Google Fonts. Sin conexión, se usa la fuente del sistema.
+- **Familia única: Atkinson Hyperlegible Next**, diseñada para lectores con baja visión. Va incluida en la compilación (`@fontsource-variable/atkinson-hyperlegible-next`), así que funciona sin conexión.
 - **Títulos de pantalla** (`.titulo-pantalla`): peso 300, entre 1,6 y 2,1 rem, interletrado negativo. El titular de la portada (`.portada-titulo`) usa peso 250.
 - **Botones y nombres:** peso 700.
 - **Tamaño mínimo** de 13 px (`text-xs` está redefinido a 0,8125 rem). No se usan `text-[10px]` ni `text-[11px]`.
@@ -42,7 +42,7 @@ Los valores viven en `frontend/css/orbita.css` (`:root`) y en la configuración 
 
 ## Botones
 
-Definidos en `orbita.css`. Todos son píldoras (`border-radius: 999px`).
+Definidos en `src/css/orbita.css`. Todos son píldoras (`border-radius: 999px`).
 
 | Clase | Cuándo usarla |
 | --- | --- |
@@ -56,7 +56,7 @@ Definidos en `orbita.css`. Todos son píldoras (`border-radius: 999px`).
 Reglas:
 
 - El texto del botón dice exactamente qué ocurre («Guardar speech», no «Enviar»).
-- **Íconos.** Se usa Lucide (`<i data-lucide="…">`). Cuando el contenido se crea después de cargar, como en las listas con `x-for`, hay que volver a llamar a `lucide.createIcons()` dentro de `$nextTick`.
+- **Íconos.** Se usa Lucide (`<i data-lucide="…">`). Cada ícono nuevo se importa también en `src/iconos.js`. Cuando el contenido se crea después de cargar, como en las listas con `x-for`, hay que llamar a `dibujarIconos()` dentro de `$nextTick`. Los íconos se marcan con `aria-hidden`: el nombre lo da el texto del botón o su `aria-label`.
 - **Tamaño táctil.** En pantallas de menos de 1024 px, todo botón mide al menos 44 px de alto.
 
 ### Controles de la reunión
@@ -68,11 +68,13 @@ Reglas:
 
 - **Paneles** (`.tarjeta-vidrio`): superficie translúcida con desenfoque y borde `--color-borde`. Las estrellas del fondo se intuyen detrás.
 - **Campos de formulario:** esquinas de 0,6 rem. El foco se muestra con un contorno azafrán claro de 2 px. Nunca se quita el contorno de foco sin dar una alternativa visible.
+- **Nombres de los campos.** Todo campo tiene un nombre accesible: una `label` con `for` que apunta al `id` del campo, o `aria-label` si no hay etiqueta visible (chat, código de sala). Las etiquetas no terminan en dos puntos.
+- **Errores de formulario.** Cada error se muestra junto a su campo y dice cómo corregirlo («Usa entre 3 y 30 caracteres»). El campo se marca con `aria-invalid`, el mensaje se enlaza con `aria-describedby` y el foco pasa al primer campo con error. Los demás valores se conservan. Los errores generales (credenciales incorrectas) van en un bloque con `role="alert"`.
 - **Diálogos:** mismos componentes que las pantallas. Se cierran con Escape. La excepción es la invitación del anfitrión, que pide una respuesta explícita.
 
 ## Astros: sol y planetas
 
-Módulo compartido `frontend/js/astros.js`, que usan la portada (`portada.js`) y la reunión (`orbits_d3.js`).
+Módulo compartido `frontend/src/astros.js`, que usan la portada (`portada.js`) y la reunión (`sistema-solar.js`).
 
 - **Sol:** disco más claro en el centro y más oscuro en el borde, granulación fija con `feTurbulence` y una corona amplia. Siempre lleva el rótulo «tema».
 - **Planetas:** una capa de luz y sombra que se gira en cada cuadro para que el lado iluminado mire al sol. Tienen una atmósfera tenue del color de la persona. Tu planeta lleva un anillo fino y el rótulo «(tú)».
@@ -83,7 +85,7 @@ Módulo compartido `frontend/js/astros.js`, que usan la portada (`portada.js`) y
 
 ## Cielo: galaxias y estrellas
 
-Módulo `frontend/js/cielo.js`. Se activa con `<canvas class="cielo">` y se configura con atributos:
+Módulo `frontend/src/cielo.js`. Se activa con `<canvas class="cielo">` y se configura con atributos:
 
 | Lugar | Atributos | Comportamiento |
 | --- | --- | --- |
@@ -98,6 +100,7 @@ Módulo `frontend/js/cielo.js`. Se activa con `<canvas class="cielo">` y se conf
 - **Modo de baja estimulación** (centro de accesibilidad): además de lo anterior, **desaparecen todas las galaxias** (`body.baja-estimulacion .cielo { display: none }`). El sistema solar sigue visible, sin giro.
 - **Alto contraste, texto ampliado y tipografía para dislexia** deben seguir funcionando después de cualquier cambio. Hay que probarlos.
 - **Contraste:** el texto secundario debe cumplir WCAG AA (4,5:1) sobre `--superficie`.
+- **Encabezados:** la página tiene un único `h1` («Órbita», solo para lectores de pantalla) y cada pantalla abre con su `h2`.
 - **Elementos interactivos dibujados en SVG** (planetas): `role="button"`, `tabindex="0"`, respuesta a Enter y Espacio, anillo de foco visible y `aria-label` con nombre y porcentaje.
 
 ## Textos de la interfaz
@@ -119,8 +122,8 @@ Estos rasgos hacen que la interfaz parezca genérica:
 
 ## Lista de comprobación antes de entregar un cambio visual
 
-1. Revisar la pantalla en escritorio (1280 × 800) y en móvil (375 px), sin desplazamiento horizontal.
+1. Revisar la pantalla en escritorio (1280 × 800), en móvil (375 px) y a 320 px. En los tres, `document.documentElement.scrollWidth` no debe superar el ancho de la ventana, y las filas de botones deben pasar a otra línea en vez de desbordarse.
 2. Activar y desactivar baja estimulación, alto contraste, texto ampliado y tipografía para dislexia.
 3. Recorrer los controles con el teclado y comprobar que el foco se ve.
-4. Comprobar que la consola no muestra errores nuevos.
+4. Comprobar que la consola no muestra errores nuevos y que axe-core no reporta infracciones en las pantallas afectadas.
 5. Si cambia un token o un componente, actualizar esta guía en el mismo cambio.

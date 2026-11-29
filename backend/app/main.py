@@ -9,7 +9,7 @@ from typing import List, Dict, Any
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 
 from .config import settings
 from .models import (
@@ -342,13 +342,18 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
 # -------------------------------------------------------------
 # SERVIDO ESTÁTICO DE FRONTEND
 # -------------------------------------------------------------
-frontend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend"))
-if os.path.isdir(frontend_dir):
-    app.mount("/vendor", StaticFiles(directory=os.path.join(frontend_dir, "vendor")), name="vendor")
-    app.mount("/js", StaticFiles(directory=os.path.join(frontend_dir, "js")), name="js")
-    app.mount("/css", StaticFiles(directory=os.path.join(frontend_dir, "css")), name="css")
-    app.mount("/icons", StaticFiles(directory=os.path.join(frontend_dir, "icons")), name="icons")
-
-    @app.get("/")
-    def index_page():
-        return FileResponse(os.path.join(frontend_dir, "index.html"))
+# La interfaz se compila con Vite (cd frontend && npm install && npm run build)
+# y queda en frontend/dist. Se monta al final para que las rutas /api y /ws
+# definidas arriba tengan prioridad.
+dist_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend/dist"))
+if os.path.isdir(dist_dir):
+    app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
+else:
+    @app.get("/", response_class=HTMLResponse)
+    def frontend_sin_compilar():
+        return HTMLResponse(
+            "<h1>Falta compilar la interfaz</h1>"
+            "<p>Ejecuta <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> "
+            "y vuelve a cargar esta página.</p>",
+            status_code=503,
+        )
