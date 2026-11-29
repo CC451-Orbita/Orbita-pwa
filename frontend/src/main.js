@@ -16,7 +16,16 @@ import { iniciarCielos } from "./cielo.js";
 
 window.Alpine = Alpine;
 Alpine.data("orbitaApp", orbitaApp);
+Alpine.store("conexion", {
+  sinConexion: !navigator.onLine || document.querySelector('meta[name="orbita-sin-conexion"]') !== null
+});
 Alpine.start();
 
 iniciarPortada();
 iniciarCielos();
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(error => {
+    console.warn("No se pudo preparar el acceso sin conexión:", error);
+  });
+}

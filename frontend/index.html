@@ -6,7 +6,10 @@
   <title>Órbita – Videoconferencias colaborativas e inclusivas</title>
 
   <meta name="description" content="Órbita muestra cómo se reparte la palabra en una reunión y ayuda a preparar y publicar aportes.">
+  <meta name="theme-color" content="#070c1a">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
 
   <!-- Estilos, tipografía y módulos: los compila Vite (src/main.js) -->
   <script type="module" src="/src/main.js"></script>
@@ -70,6 +73,12 @@
       </button>
     </div>
   </header>
+
+  <p hidden :hidden="!$store.conexion.sinConexion" x-ref="avisoConexion" tabindex="-1" role="status"
+     @offline.window="$store.conexion.sinConexion = true" @online.window="$store.conexion.sinConexion = false"
+     class="relative w-full border-b border-slate-700 bg-slate-900 px-4 py-2 text-center text-sm text-slate-200">
+    Sin conexión con Órbita. Comprueba tu red y recarga para acceder a tus reuniones.
+  </p>
 
   <!-- ================= CONTENEDOR PRINCIPAL ================= -->
   <main class="flex-1 w-full flex flex-col justify-center max-w-7xl mx-auto p-4 sm:p-6"
@@ -452,7 +461,7 @@ Acuerdos y cierre</textarea>
             <p class="text-xs text-slate-400 mt-0.5">Código de acceso: <span class="text-sky-400 font-mono font-bold" x-text="salaActual ? salaActual.codigo : ''"></span></p>
           </div>
           <button class="boton boton-primario"
-                  @click="navegarA('reunion')">
+                  @click="permitirAccesoConConexion() && navegarA('reunion')">
             <span>Ingresar a la reunión</span>
             <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
           </button>

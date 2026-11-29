@@ -35,12 +35,12 @@ El frontend se compila con Vite: `frontend/index.html` es la plantilla y `fronte
 
 ## Ejecutar en local
 
-Requisitos: Python 3.10 o posterior y Node.js 20 o posterior. Desde la raíz del repositorio:
+Requisitos: Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.12. Desde la raíz del repositorio:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-(cd frontend && npm install && npm run build)
+(cd frontend && npm ci && npm run build)
 .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
 
@@ -53,7 +53,7 @@ La aplicación queda en <http://127.0.0.1:8000>: FastAPI sirve la compilación d
 
 `frontend/dist/` y `frontend/node_modules/` no se suben al repositorio.
 
-Pruebas del backend: `.venv/bin/pip install pytest httpx` y `.venv/bin/python -m pytest backend/tests`. La suite escribe cuentas de prueba en `orbita.db`.
+Pruebas del backend. Instala las dependencias con `.venv/bin/pip install pytest httpx` y ejecuta `ORBITA_DB_PATH="$(mktemp /tmp/orbita-pruebas-XXXXXXXX.db)" .venv/bin/python -m pytest backend/tests` para usar una base temporal.
 
 ## Trabajo en conjunto
 

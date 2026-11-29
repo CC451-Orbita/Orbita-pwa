@@ -4,10 +4,18 @@
 import { orbitaApi } from "../api.js";
 
 export default {
+  permitirAccesoConConexion() {
+    if (navigator.onLine && !this.$store.conexion.sinConexion) return true;
+    this.$store.conexion.sinConexion = true;
+    this.$nextTick(() => this.$refs.avisoConexion.focus());
+    return false;
+  },
+
   // -------------------------------------------------------------
   // CREAR Y CONECTARSE A SALAS
   // -------------------------------------------------------------
   async crearSala(nombre, agendaTexto, estilo) {
+    if (!this.permitirAccesoConConexion()) return;
     try {
       const temas = agendaTexto.split("\n").map(t => t.trim()).filter(Boolean);
       const s = await orbitaApi.crearSala(
@@ -24,6 +32,7 @@ export default {
   },
 
   async ingresarASala(codigo) {
+    if (!this.permitirAccesoConConexion()) return;
     if (!this.usuario) {
       this.navegarA("auth");
       return;

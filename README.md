@@ -4,13 +4,13 @@ Aplicación web de CC451 (Interacción Humano Computador, UNI) para preparar y c
 
 ## Ejecutar en local
 
-Desde la raíz del repositorio, con Python 3.10 o posterior y Node.js 20 o posterior:
+Desde la raíz del repositorio, con Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.12:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-(cd frontend && npm install && npm run build)
+(cd frontend && npm ci && npm run build)
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -23,7 +23,11 @@ Abre <http://127.0.0.1:8000>. La interfaz se compila con Vite en `frontend/dist/
 3. El sistema solar calcula porcentajes con los segundos declarados por cada aporte. La interfaz asigna 8 s al publicar un aporte formal. El dictado llena campos de texto y la aplicación carece de identificación automática de hablantes.
 4. El asistente prepara borradores de aportes y actas con Gemini. Para el acta, si Gemini falla o no está configurado, se muestra la agenda y los aportes registrados con su fuente visible. Revisa el borrador y completa los acuerdos antes de compartirlo.
 
-La aplicación web actual carece de manifiesto y service worker. La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas. Las cuentas existentes pueden volver a iniciar sesión con sus credenciales.
+La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas. Las cuentas existentes pueden volver a iniciar sesión con sus credenciales.
+
+### Instalar Órbita
+
+Abre la compilación de producción por HTTPS o desde `localhost` y usa la opción de instalación del navegador. Tras una primera visita con conexión, puedes volver a abrir la interfaz sin red. Las salas requieren conexión al servidor.
 
 ### Audio y video
 
@@ -33,7 +37,7 @@ En redes distintas puede hacer falta un servidor TURN. Configura `ORBITA_TURN_UR
 
 ## Pruebas
 
-Desde una copia local de pruebas, instala `pytest` y `httpx` y ejecuta `python -m pytest backend/tests`. La suite escribe cuentas de prueba en `orbita.db` y utiliza respuestas de Gemini simuladas.
+Instala `pytest` y `httpx` en el entorno virtual. Ejecuta `ORBITA_DB_PATH="$(mktemp /tmp/orbita-pruebas-XXXXXXXX.db)" python -m pytest backend/tests` para usar una base temporal. La suite utiliza respuestas de Gemini simuladas.
 
 ## Documentación del curso
 

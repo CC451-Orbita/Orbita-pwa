@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Órbita",
+  "short_name": "Órbita",
+  "description": "Prepara tus aportes y ve cómo se reparte la palabra en tu reunión.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#070c1a",
+  "background_color": "#070c1a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

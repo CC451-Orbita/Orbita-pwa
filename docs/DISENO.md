@@ -118,6 +118,8 @@ El acta conserva la jerarquía de títulos y listas. Identifica si el contenido 
 - Una acción conserva su nombre en todo el flujo: el botón de la portada y el del formulario dicen ambos «Iniciar sesión».
 - Los datos de ejemplo se identifican como tales («Ejemplo con cuatro participantes»).
 
+- **Aviso de conexión.** Aparece bajo la barra superior y se anuncia como estado. Al intentar crear una sala o entrar a una reunión sin conexión, el foco pasa al aviso.
+
 ## Qué evitar
 
 Estos rasgos hacen que la interfaz parezca genérica:
