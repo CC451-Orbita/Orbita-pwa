@@ -4,9 +4,23 @@ room_manager.py — Gestor de estado de salas, participantes, anfitriones y fís
 
 import math
 import time
-import random
+import json
+import sqlite3
+from contextlib import closing, contextmanager
+from secrets import token_hex
 from typing import Dict, List, Optional
+from uuid import uuid4
+
 from fastapi import WebSocket
+
+from .database import (
+    actualizar_estado_sala_bd,
+    insertar_registro_sala_bd,
+    listar_registros_sala_bd,
+    obtener_conexion,
+    obtener_registro_sala_bd,
+    registrar_asistencia_bd,
+)
 from .models import RoomState, AgendaItem, ParticipantState, UserProfile
 
 R_EQ = 140.0
@@ -14,17 +28,62 @@ R_MIN = 64.0
 R_MAX = 224.0
 
 
+def _crear_agenda(titulos: List[str]) -> List[AgendaItem]:
+    return [
+        AgendaItem(id=f"tema-{i + 1}", titulo=titulo.strip(), orden=i)
+        for i, titulo in enumerate(titulos or ["Alineación inicial", "Propuestas", "Acuerdos"])
+    ]
+
+
+def _estado_json(sala: RoomState) -> str:
+    return sala.model_dump_json(exclude={
+        "tema_activo": True,
+        "participantes": {"__all__": {"conectado", "mano_levantada", "mic_activo", "cam_activa"}},
+    })
+
+
 class RoomManager:
     def __init__(self):
-        self.rooms: Dict[str, RoomState] = {}
-        self.active_connections: Dict[str, List[WebSocket]] = {}
+        self.active_connections: Dict[str, Dict[WebSocket, Optional[str]]] = {}
+        self._manos_levantadas: Dict[str, set[str]] = {}
 
-    def generar_codigo_sala(self) -> str:
-        while True:
-            num = random.randint(1000, 9999)
-            code = f"ORB-{num}"
-            if code not in self.rooms:
-                return code
+    def _cargar_sala(self, registro: sqlite3.Row) -> RoomState:
+        if registro["estado_json"]:
+            sala = RoomState.model_validate_json(registro["estado_json"])
+        else:
+            # Las reuniones creadas antes de guardar el estado ya tenían agenda y anfitrión.
+            sala = RoomState(
+                codigo=registro["codigo"],
+                nombre=registro["nombre"],
+                anfitrion_id=registro["anfitrion_id"],
+                anfitrion_nombre=registro["anfitrion_nombre"],
+                fecha_programada=registro["fecha_programada"] or "",
+                agenda=_crear_agenda(json.loads(registro["agenda_json"])),
+                creado_en=registro["timestamp_creacion"] or time.time(),
+            )
+        sala.tema_activo = sala.agenda[sala.tema_idx] if sala.tema_idx < len(sala.agenda) else None
+        presentes = self.usuarios_conectados(sala.codigo)
+        manos = self._manos_levantadas.get(sala.codigo, set()).copy()
+        for participante in sala.participantes.values():
+            participante.conectado = participante.id in presentes
+            participante.mano_levantada = participante.id in manos
+        return sala
+
+    @contextmanager
+    def _editar_sala(self, codigo: str):
+        # Bloquea escrituras desde la lectura hasta el commit del nuevo estado.
+        with closing(obtener_conexion()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            registro = obtener_registro_sala_bd(conn, codigo.upper())
+            sala = self._cargar_sala(registro) if registro else None
+            yield sala, conn
+            if sala:
+                actualizar_estado_sala_bd(
+                    conn,
+                    sala.codigo,
+                    json.dumps([tema.titulo for tema in sala.agenda]),
+                    _estado_json(sala),
+                )
 
     def crear_sala(
         self,
@@ -35,69 +94,82 @@ class RoomManager:
         anfitrion_nombre: str = "",
         fecha_programada: str = ""
     ) -> RoomState:
-        codigo = self.generar_codigo_sala()
-        agenda = [
-            AgendaItem(id=f"tema-{i+1}", titulo=tit.strip(), completado=False, orden=i)
-            for i, tit in enumerate(agenda_titulos if agenda_titulos else ["Alineación inicial", "Propuestas", "Acuerdos"])
-        ]
-        sala = RoomState(
-            codigo=codigo,
-            nombre=nombre,
-            anfitrion_id=anfitrion_id,
-            anfitrion_nombre=anfitrion_nombre,
-            fecha_programada=fecha_programada,
-            agenda=agenda,
-            tema_idx=0,
-            tema_activo=agenda[0] if agenda else None,
-            participantes={},
-            chat_grupal=[],
-            transcripcion=[],
-            indice_equilibrio=100
-        )
-        self.rooms[codigo] = sala
-        self.active_connections[codigo] = []
+        agenda = _crear_agenda(agenda_titulos)
+        with closing(obtener_conexion()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            codigo = f"ORB-{token_hex(6).upper()}"
+            while obtener_registro_sala_bd(conn, codigo):
+                codigo = f"ORB-{token_hex(6).upper()}"
+            sala = RoomState(
+                codigo=codigo,
+                nombre=nombre,
+                anfitrion_id=anfitrion_id,
+                anfitrion_nombre=anfitrion_nombre,
+                fecha_programada=fecha_programada,
+                agenda=agenda,
+                tema_activo=agenda[0],
+            )
+            insertar_registro_sala_bd(conn, {
+                "codigo": sala.codigo,
+                "nombre": sala.nombre,
+                "anfitrion_id": sala.anfitrion_id,
+                "anfitrion_nombre": sala.anfitrion_nombre,
+                "fecha_programada": sala.fecha_programada,
+                "agenda_json": json.dumps([tema.titulo for tema in sala.agenda]),
+                "estado_json": _estado_json(sala),
+            })
+            if anfitrion_id:
+                registrar_asistencia_bd(conn, anfitrion_id, codigo, nombre, True, es_anfitrion=True)
         return sala
 
     def obtener_sala(self, codigo: str) -> Optional[RoomState]:
-        return self.rooms.get(codigo.upper())
-
-    def agregar_tema_agenda(self, codigo: str, titulo: str) -> Optional[AgendaItem]:
-        sala = self.obtener_sala(codigo)
-        if not sala:
+        with closing(obtener_conexion()) as conn:
+            registro = obtener_registro_sala_bd(conn, codigo.upper())
+        if not registro:
             return None
-        nuevo_id = f"tema-{len(sala.agenda) + 1}"
-        nuevo_item = AgendaItem(id=nuevo_id, titulo=titulo.strip(), completado=False, orden=len(sala.agenda))
-        sala.agenda.append(nuevo_item)
-        if not sala.tema_activo:
-            sala.tema_activo = nuevo_item
-        return nuevo_item
-
-    def unirse_a_sala(self, codigo: str, user: UserProfile) -> Optional[RoomState]:
-        codigo = codigo.upper()
-        sala = self.obtener_sala(codigo)
-        if not sala:
-            return None
-
-        es_anfitrion = (user.id == sala.anfitrion_id) or (not sala.anfitrion_id)
-
-        if user.id not in sala.participantes:
-            sala.participantes[user.id] = ParticipantState(
-                id=user.id,
-                nombre=user.nombre,
-                color=user.color,
-                rol=user.rol,
-                canal_preferido=user.canal_preferido,
-                es_anfitrion=es_anfitrion,
-                segundos_habla=1.0,
-                brillo=0.3
-            )
-        else:
-            sala.participantes[user.id].conectado = True
-            if es_anfitrion:
-                sala.participantes[user.id].es_anfitrion = True
-
+        sala = self._cargar_sala(registro)
         self.recalcular_orbitas(sala)
         return sala
+
+    def listar_salas(self) -> List[RoomState]:
+        with closing(obtener_conexion()) as conn:
+            registros = listar_registros_sala_bd(conn)
+        salas = [self._cargar_sala(registro) for registro in registros]
+        for sala in salas:
+            self.recalcular_orbitas(sala)
+        return salas
+
+    def agregar_tema_agenda(self, codigo: str, titulo: str) -> Optional[AgendaItem]:
+        with self._editar_sala(codigo) as (sala, _):
+            if not sala:
+                return None
+            nuevo_id = f"tema-{len(sala.agenda) + 1}"
+            nuevo_item = AgendaItem(id=nuevo_id, titulo=titulo.strip(), orden=len(sala.agenda))
+            sala.agenda.append(nuevo_item)
+            return nuevo_item
+
+    def unirse_a_sala(self, codigo: str, user: UserProfile) -> Optional[RoomState]:
+        with self._editar_sala(codigo) as (sala, conn):
+            if not sala:
+                return None
+
+            es_anfitrion = user.id == sala.anfitrion_id
+            if user.id not in sala.participantes:
+                sala.participantes[user.id] = ParticipantState(
+                    id=user.id,
+                    nombre=user.nombre,
+                    color=user.color,
+                    rol=user.rol,
+                    canal_preferido=user.canal_preferido,
+                    es_anfitrion=es_anfitrion,
+                    segundos_habla=1.0,
+                )
+            sala.participantes[user.id].conectado = True
+            registrar_asistencia_bd(
+                conn, user.id, sala.codigo, sala.nombre, True, es_anfitrion=es_anfitrion
+            )
+            self.recalcular_orbitas(sala)
+            return sala
 
     def recalcular_orbitas(self, sala: RoomState):
         activos = [p for p in sala.participantes.values() if p.conectado]
@@ -139,91 +211,112 @@ class RoomManager:
         duracion: float = 6.0,
         anonimo: bool = False
     ) -> Dict:
-        sala = self.obtener_sala(codigo)
-        if not sala:
-            return {}
+        with self._editar_sala(codigo) as (sala, _):
+            if not sala:
+                return {}
 
-        nombre_hablante = "Aporte anónimo" if anonimo else "Participante"
-        p = sala.participantes.get(user_id)
-        if p and not anonimo:
-            nombre_hablante = p.nombre
-            p.segundos_habla += duracion
-            p.aportes_conteo += 1
-            p.brillo = 1.0
-            p.ultimo_aporte_ts = time.time()
+            ahora = time.time()
+            nombre_hablante = "Aporte anónimo" if anonimo else "Participante"
+            participante = sala.participantes.get(user_id)
+            if participante and not anonimo:
+                nombre_hablante = participante.nombre
+                participante.segundos_habla += duracion
+                participante.aportes_conteo += 1
+                participante.brillo = 1.0
+                participante.ultimo_aporte_ts = ahora
 
-        item_aporte = {
-            "id": f"ap-{int(time.time()*1000)}",
-            "autor_id": "" if anonimo else user_id,
-            "nombre": nombre_hablante,
-            "color": "#64748b" if anonimo else (p.color if p else "#0ea5e9"),
-            "titulo": titulo or "Propuesta",
-            "texto": texto,
-            "puntos_clave": puntos_clave or [],
-            "impacto": impacto,
-            "anonimo": anonimo,
-            "timestamp": time.time(),
-            "tema_id": sala.tema_activo.id if sala.tema_activo else "general"
-        }
-        sala.transcripcion.append(item_aporte)
-        self.recalcular_orbitas(sala)
-        return item_aporte
+            item_aporte = {
+                "id": f"ap-{uuid4().hex}",
+                "autor_id": "" if anonimo else user_id,
+                "nombre": nombre_hablante,
+                "color": "#64748b" if anonimo else (participante.color if participante else "#0ea5e9"),
+                "titulo": titulo or "Propuesta",
+                "texto": texto,
+                "puntos_clave": puntos_clave or [],
+                "impacto": impacto,
+                "anonimo": anonimo,
+                "timestamp": ahora,
+                "tema_id": sala.tema_activo.id if sala.tema_activo else "general",
+            }
+            sala.transcripcion.append(item_aporte)
+            self.recalcular_orbitas(sala)
+            return item_aporte
 
     def registrar_mensaje_chat(self, codigo: str, user_id: str, texto: str) -> Dict:
-        sala = self.obtener_sala(codigo)
-        if not sala:
-            return {}
-        p = sala.participantes.get(user_id)
-        nombre = p.nombre if p else "Participante"
-        color = p.color if p else "#64748b"
-
-        mensaje = {
-            "id": f"msg-{int(time.time()*1000)}",
-            "autor_id": user_id,
-            "nombre": nombre,
-            "color": color,
-            "texto": texto,
-            "timestamp": time.time()
-        }
-        sala.chat_grupal.append(mensaje)
-        return mensaje
+        with self._editar_sala(codigo) as (sala, _):
+            if not sala:
+                return {}
+            participante = sala.participantes.get(user_id)
+            mensaje = {
+                "id": f"msg-{uuid4().hex}",
+                "autor_id": user_id,
+                "nombre": participante.nombre if participante else "Participante",
+                "color": participante.color if participante else "#64748b",
+                "texto": texto,
+                "timestamp": time.time(),
+            }
+            sala.chat_grupal.append(mensaje)
+            return mensaje
 
     def siguiente_tema(self, codigo: str) -> Optional[AgendaItem]:
-        sala = self.obtener_sala(codigo)
-        if not sala:
-            return None
-
-        if sala.tema_idx < len(sala.agenda) - 1:
-            sala.agenda[sala.tema_idx].completado = True
-            sala.tema_idx += 1
-            sala.tema_activo = sala.agenda[sala.tema_idx]
-        else:
+        with self._editar_sala(codigo) as (sala, _):
+            if not sala:
+                return None
             if sala.tema_activo:
                 sala.tema_activo.completado = True
-            sala.cerrada = True
+            if sala.tema_idx < len(sala.agenda) - 1:
+                sala.tema_idx += 1
+                sala.tema_activo = sala.agenda[sala.tema_idx]
+            else:
+                sala.cerrada = True
+            return sala.tema_activo
 
-        return sala.tema_activo
+    def alternar_mano(self, codigo: str, user_id: str) -> Optional[bool]:
+        codigo = codigo.upper()
+        if user_id not in self.usuarios_conectados(codigo):
+            return None
+        manos = self._manos_levantadas.setdefault(codigo, set())
+        if user_id in manos:
+            manos.remove(user_id)
+            return False
+        manos.add(user_id)
+        return True
 
-    async def conectar_ws(self, codigo: str, websocket: WebSocket):
+    async def conectar_ws(self, codigo: str, websocket: WebSocket, user_id: Optional[str] = None):
         await websocket.accept()
-        if codigo not in self.active_connections:
-            self.active_connections[codigo] = []
-        self.active_connections[codigo].append(websocket)
+        self.active_connections.setdefault(codigo.upper(), {})[websocket] = user_id
+
+    def usuarios_conectados(self, codigo: str) -> set[str]:
+        conexiones = self.active_connections.get(codigo.upper(), {})
+        return {
+            user_id for user_id in tuple(conexiones.values()) if user_id is not None
+        }
 
     def desconectar_ws(self, codigo: str, websocket: WebSocket):
-        if codigo in self.active_connections and websocket in self.active_connections[codigo]:
-            self.active_connections[codigo].remove(websocket)
+        codigo = codigo.upper()
+        conexiones = self.active_connections.get(codigo)
+        if not conexiones:
+            return
+        user_id = conexiones.pop(websocket, None)
+        if not conexiones:
+            self.active_connections.pop(codigo)
+        manos = self._manos_levantadas.get(codigo)
+        if manos is not None:
+            if user_id is not None and user_id not in self.usuarios_conectados(codigo):
+                manos.discard(user_id)
+            if not manos:
+                self._manos_levantadas.pop(codigo)
 
-    async def emitir_evento(self, codigo: str, tipo_evento: str, datos: Dict):
-        if codigo in self.active_connections:
-            mensaje = {"tipo": tipo_evento, "datos": datos, "ts": time.time()}
-            desconectados = []
-            for ws in self.active_connections[codigo]:
-                try:
-                    await ws.send_json(mensaje)
-                except Exception:
-                    desconectados.append(ws)
-            for ws in desconectados:
+    async def emitir_evento(
+        self, codigo: str, tipo_evento: str, datos: Dict, *, destinatario_id: Optional[str] = None
+    ):
+        mensaje = {"tipo": tipo_evento, "datos": datos, "ts": time.time()}
+        for ws, user_id in list(self.active_connections.get(codigo.upper(), {}).items()):
+            if destinatario_id is not None and user_id != destinatario_id:
+                continue
+            try:
+                await ws.send_json(mensaje)
+            except Exception:
                 self.desconectar_ws(codigo, ws)
 
 

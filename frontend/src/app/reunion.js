@@ -38,7 +38,13 @@ export default {
   },
 
   procesarEventoWs(tipo, datos) {
-    if (tipo === "participante_ingreso") {
+    if (tipo === "sala_actualizada") {
+      if (this.salaActual?.codigo === datos.codigo) {
+        this.salaActual = datos;
+        this.manoLevantada = datos.participantes[this.usuario?.id]?.mano_levantada ?? false;
+        this.actualizarRadar();
+      }
+    } else if (tipo === "participante_ingreso") {
       if (this.salaActual) {
         const esNuevo = !this.salaActual.participantes[datos.participante.id];
         if (esNuevo && this.sistemaOrbitalD3) {
@@ -94,6 +100,7 @@ export default {
     } else if (tipo === "estado_mano") {
       if (this.salaActual && this.salaActual.participantes[datos.user_id]) {
         this.salaActual.participantes[datos.user_id].mano_levantada = datos.mano_levantada;
+        if (datos.user_id === this.usuario?.id) this.manoLevantada = datos.mano_levantada;
         this.actualizarRadar();
       }
     }
@@ -108,7 +115,6 @@ export default {
   },
 
   alternarMano() {
-    this.manoLevantada = !this.manoLevantada;
     orbitaApi.enviarWs("alternar_mano", {});
   },
 

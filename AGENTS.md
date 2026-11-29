@@ -13,10 +13,10 @@ Leerlos antes de modificar la parte correspondiente:
 
 ## Qué es Órbita
 
-Aplicación web de CC451 para preparar y compartir aportes en reuniones. Un servidor FastAPI sirve la interfaz, sincroniza las salas por WebSocket y guarda cuentas, planificación y notas en SQLite (`orbita.db`). Las salas activas viven en memoria: se pierden al reiniciar el servidor.
+Aplicación web de CC451 para preparar y compartir aportes en reuniones. Un servidor FastAPI sirve la interfaz, sincroniza las salas por WebSocket y guarda cuentas, planificación y notas en SQLite (`orbita.db`). El estado de sala se guarda en SQLite. La presencia y los WebSockets se mantienen en memoria.
 
 ```
-backend/app/     API FastAPI, salas en memoria, base SQLite y servicio de Gemini
+backend/app/     API FastAPI, salas en SQLite y servicio de Gemini
 backend/tests/   pruebas con pytest
 frontend/        interfaz (Alpine.js + Tailwind) compilada con Vite
 docs/            informes del curso, arquitectura, guía de diseño y pendientes

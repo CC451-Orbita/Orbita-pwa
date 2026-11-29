@@ -8,9 +8,11 @@ import hashlib
 import os
 import uuid
 import json
-from typing import Optional, Dict, List
+from typing import Optional, Dict, List, Any
 
-DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../orbita.db"))
+DB_PATH = os.path.abspath(
+    os.getenv("ORBITA_DB_PATH") or os.path.join(os.path.dirname(__file__), "../../orbita.db")
+)
 
 
 def obtener_conexion():
@@ -21,6 +23,7 @@ def obtener_conexion():
 
 def inicializar_bd():
     with obtener_conexion() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         # Tabla de usuarios
         conn.execute("""
             CREATE TABLE IF NOT EXISTS usuarios (
@@ -45,9 +48,13 @@ def inicializar_bd():
                 anfitrion_nombre TEXT NOT NULL,
                 fecha_programada TEXT,
                 agenda_json TEXT NOT NULL,
+                estado_json TEXT,
                 creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        columnas_reuniones = {fila["name"] for fila in conn.execute("PRAGMA table_info(reuniones)")}
+        if "estado_json" not in columnas_reuniones:
+            conn.execute("ALTER TABLE reuniones ADD COLUMN estado_json TEXT")
 
         # Tabla de reuniones guardadas o con asistencia confirmada
         conn.execute("""
@@ -121,35 +128,70 @@ def autenticar_usuario_bd(username: str, password: str) -> Optional[Dict]:
         }
 
 
-def guardar_reunion_bd(codigo: str, nombre: str, anfitrion_id: str, anfitrion_nombre: str, agenda: List[str], fecha_programada: str = ""):
-    with obtener_conexion() as conn:
-        conn.execute("""
-            INSERT OR REPLACE INTO reuniones (codigo, nombre, anfitrion_id, anfitrion_nombre, fecha_programada, agenda_json)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (codigo, nombre, anfitrion_id, anfitrion_nombre, fecha_programada, json.dumps(agenda)))
+def listar_registros_sala_bd(conn: sqlite3.Connection) -> List[sqlite3.Row]:
+    return conn.execute("""
+        SELECT *, CAST(strftime('%s', creado_en) AS REAL) AS timestamp_creacion
+        FROM reuniones
+        ORDER BY creado_en, rowid
+    """).fetchall()
 
-        # Se registra automáticamente como anfitrión de su reunión
-        conn.execute("""
-            INSERT OR REPLACE INTO asistencias (id, user_id, codigo_sala, nombre_sala, es_anfitrion, confirmado)
-            VALUES (?, ?, ?, ?, 1, 1)
-        """, (f"asist_{uuid.uuid4().hex[:8]}", anfitrion_id, codigo, nombre))
-        conn.commit()
+
+def obtener_registro_sala_bd(conn: sqlite3.Connection, codigo: str) -> Optional[sqlite3.Row]:
+    return conn.execute("""
+        SELECT *, CAST(strftime('%s', creado_en) AS REAL) AS timestamp_creacion
+        FROM reuniones
+        WHERE codigo = ?
+    """, (codigo,)).fetchone()
+
+
+def insertar_registro_sala_bd(conn: sqlite3.Connection, datos: Dict[str, Any]):
+    conn.execute("""
+        INSERT INTO reuniones (
+            codigo, nombre, anfitrion_id, anfitrion_nombre, fecha_programada, agenda_json, estado_json
+        ) VALUES (
+            :codigo, :nombre, :anfitrion_id, :anfitrion_nombre, :fecha_programada, :agenda_json, :estado_json
+        )
+    """, datos)
+
+
+def actualizar_estado_sala_bd(
+    conn: sqlite3.Connection, codigo: str, agenda_json: str, estado_json: str
+):
+    conn.execute("""
+        UPDATE reuniones SET agenda_json = ?, estado_json = ? WHERE codigo = ?
+    """, (agenda_json, estado_json, codigo))
+
+
+def registrar_asistencia_bd(
+    conn: sqlite3.Connection,
+    user_id: str,
+    codigo_sala: str,
+    nombre_sala: str,
+    confirmado: bool,
+    es_anfitrion: bool = False,
+):
+    conn.execute("""
+        INSERT INTO asistencias (id, user_id, codigo_sala, nombre_sala, confirmado, es_anfitrion)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, codigo_sala) DO UPDATE SET
+            nombre_sala = excluded.nombre_sala,
+            confirmado = excluded.confirmado,
+            es_anfitrion = MAX(COALESCE(asistencias.es_anfitrion, 0), excluded.es_anfitrion)
+    """, (f"asist_{uuid.uuid4().hex[:8]}", user_id, codigo_sala, nombre_sala, confirmado, es_anfitrion))
 
 
 def guardar_enlace_o_asistencia_bd(user_id: str, codigo_sala: str, nombre_sala: str, confirmado: bool = True):
     with obtener_conexion() as conn:
-        conn.execute("""
-            INSERT OR REPLACE INTO asistencias (id, user_id, codigo_sala, nombre_sala, confirmado)
-            VALUES (?, ?, ?, ?, ?)
-        """, (f"asist_{uuid.uuid4().hex[:8]}", user_id, codigo_sala, nombre_sala, 1 if confirmado else 0))
-        conn.commit()
+        registrar_asistencia_bd(conn, user_id, codigo_sala, nombre_sala, confirmado)
 
 
 def listar_reuniones_usuario_bd(user_id: str) -> List[Dict]:
     with obtener_conexion() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT a.codigo_sala, a.nombre_sala, a.es_anfitrion, a.confirmado, a.speech_planificado,
+            SELECT a.codigo_sala, a.nombre_sala,
+                   (a.es_anfitrion OR r.anfitrion_id = a.user_id) AS es_anfitrion,
+                   a.confirmado, a.speech_planificado,
                    r.fecha_programada, r.anfitrion_nombre, r.agenda_json
             FROM asistencias a
             LEFT JOIN reuniones r ON a.codigo_sala = r.codigo

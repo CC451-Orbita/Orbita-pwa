@@ -1,6 +1,6 @@
 # Órbita
 
-Aplicación web de CC451 (Interacción Humano Computador, UNI) para preparar y compartir aportes en reuniones. El servidor FastAPI sirve la interfaz, sincroniza las salas por WebSocket y usa SQLite para las cuentas, la planificación y las notas. El estado activo de las salas vive en memoria del servidor.
+Aplicación web de CC451 (Interacción Humano Computador, UNI) para preparar y compartir aportes en reuniones. El servidor FastAPI sirve la interfaz, sincroniza las salas por WebSocket y usa SQLite para las cuentas, la planificación y las notas. La agenda, el tema activo, el chat y los aportes se conservan al reiniciar. La presencia y las manos levantadas se actualizan mientras dura cada conexión.
 
 ## Ejecutar en local
 

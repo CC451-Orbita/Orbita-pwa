@@ -21,7 +21,7 @@ from .models import (
     SummaryPromptRequest
 )
 from .database import (
-    registrar_usuario_bd, autenticar_usuario_bd, guardar_reunion_bd,
+    registrar_usuario_bd, autenticar_usuario_bd,
     guardar_enlace_o_asistencia_bd, listar_reuniones_usuario_bd, guardar_speech_reunion_bd
 )
 from .room_manager import room_manager
@@ -141,7 +141,7 @@ def guardar_speech_planificado(user_id: str, codigo: str, datos: SpeechPlanReque
 # -------------------------------------------------------------
 @app.post("/api/salas", response_model=RoomState)
 def crear_sala(datos: RoomCreate, usuario: UsuarioActual):
-    sala = room_manager.crear_sala(
+    return room_manager.crear_sala(
         nombre=datos.nombre,
         agenda_titulos=datos.agenda,
         estilo_moderacion=datos.estilo_moderacion,
@@ -149,17 +149,6 @@ def crear_sala(datos: RoomCreate, usuario: UsuarioActual):
         anfitrion_nombre=usuario.nombre,
         fecha_programada=datos.fecha_programada or ""
     )
-
-    guardar_reunion_bd(
-        codigo=sala.codigo,
-        nombre=sala.nombre,
-        anfitrion_id=usuario.id,
-        anfitrion_nombre=usuario.nombre,
-        agenda=datos.agenda,
-        fecha_programada=datos.fecha_programada or ""
-    )
-
-    return sala
 
 
 @app.get("/api/salas", response_model=List[Dict[str, Any]])
@@ -174,7 +163,7 @@ def listar_salas(usuario: UsuarioActual):
             "tema_activo": r.tema_activo.titulo if r.tema_activo else "General",
             "indice_equilibrio": r.indice_equilibrio
         }
-        for r in room_manager.rooms.values()
+        for r in room_manager.listar_salas()
         if usuario.id == r.anfitrion_id or usuario.id in r.participantes
     ]
 
@@ -189,6 +178,7 @@ async def agregar_tema_agenda(codigo: str, datos: AgendaAddRequest, usuario: Usu
     sala = sala_autorizada(codigo, usuario, anfitrion=True)
 
     nuevo_tema = room_manager.agregar_tema_agenda(codigo, datos.titulo)
+    sala = room_manager.obtener_sala(codigo)
     await room_manager.emitir_evento(codigo, "agenda_actualizada", {
         "agenda": [item.model_dump() for item in sala.agenda],
         "nuevo_tema": nuevo_tema.model_dump() if nuevo_tema else None
@@ -202,13 +192,6 @@ async def unirse_a_sala(codigo: str, usuario: UsuarioActual):
     if not sala:
         raise HTTPException(status_code=404, detail="Sala no encontrada")
 
-    # Guardar en su historial local de usuario
-    guardar_enlace_o_asistencia_bd(usuario.id, codigo.upper(), sala.nombre, confirmado=True)
-
-    await room_manager.emitir_evento(codigo, "participante_ingreso", {
-        "participante": sala.participantes[usuario.id].model_dump(),
-        "indice_equilibrio": sala.indice_equilibrio
-    })
     return sala
 
 
@@ -221,21 +204,14 @@ async def invitar_participante(codigo: str, datos: InviteParticipantRequest, usu
     participante = sala.participantes.get(datos.participante_id)
     if not participante:
         raise HTTPException(status_code=404, detail="Participante no encontrado.")
-    entregada = False
-    for ws, (codigo_ws, usuario_ws, _) in list(conexiones.items()):
-        if codigo_ws == sala.codigo and usuario_ws == participante.id:
-            try:
-                await ws.send_json({"tipo": "invitacion_anfitrion", "datos": {
-                    "destinatario_id": participante.id,
-                    "destinatario_nombre": participante.nombre,
-                    "anfitrion_nombre": usuario.nombre,
-                    "tema_titulo": datos.tema_titulo,
-                }})
-                entregada = True
-            except (RuntimeError, WebSocketDisconnect):
-                continue
-    if not entregada:
+    if participante.id not in room_manager.usuarios_conectados(codigo):
         raise HTTPException(status_code=409, detail="El participante se ha desconectado.")
+    await room_manager.emitir_evento(codigo, "invitacion_anfitrion", {
+        "destinatario_id": participante.id,
+        "destinatario_nombre": participante.nombre,
+        "anfitrion_nombre": usuario.nombre,
+        "tema_titulo": datos.tema_titulo,
+    }, destinatario_id=participante.id)
     return {"status": "ok", "mensaje": "Invitación enviada en privado."}
 
 
@@ -268,6 +244,7 @@ async def registrar_aporte(codigo: str, datos: ContributionCreate, usuario: Usua
         anonimo=datos.anonimo
     )
 
+    sala = room_manager.obtener_sala(codigo)
     await room_manager.emitir_evento(codigo, "nuevo_aporte", {
         "aporte": aporte,
         "participantes": [p.model_dump() for p in sala.participantes.values()],
@@ -281,6 +258,7 @@ async def avanzar_siguiente_tema(codigo: str, usuario: UsuarioActual):
     sala = sala_autorizada(codigo, usuario, anfitrion=True)
 
     nuevo_tema = room_manager.siguiente_tema(codigo)
+    sala = room_manager.obtener_sala(codigo)
     await room_manager.emitir_evento(codigo, "cambio_tema", {
         "tema_activo": nuevo_tema.model_dump() if nuevo_tema else None,
         "cerrada": sala.cerrada
@@ -352,6 +330,13 @@ def generar_minuta_reunion(req: SummaryPromptRequest):
 # -------------------------------------------------------------
 # WEBSOCKET MULTIUSUARIO EN TIEMPO REAL
 # -------------------------------------------------------------
+async def difundir_orbitas(codigo: str, sala: RoomState):
+    await room_manager.emitir_evento(codigo, "actualizacion_orbita", {
+        "participantes": [p.model_dump() for p in sala.participantes.values()],
+        "indice_equilibrio": sala.indice_equilibrio,
+    })
+
+
 @app.websocket("/ws/sala/{codigo}")
 async def websocket_sala(websocket: WebSocket, codigo: str):
     codigo = codigo.upper()
@@ -372,22 +357,27 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
         await websocket.close(code=1008)
         return
 
-    await room_manager.conectar_ws(codigo, websocket)
+    await room_manager.conectar_ws(codigo, websocket, usuario.id)
     conexiones[websocket] = (codigo, usuario.id, huella_token(token))
     try:
+        sala = room_manager.obtener_sala(codigo)
+        await websocket.send_json({"tipo": "sala_actualizada", "datos": sala.model_dump()})
+        await room_manager.emitir_evento(codigo, "participante_ingreso", {
+            "participante": sala.participantes[usuario.id].model_dump(),
+            "indice_equilibrio": sala.indice_equilibrio,
+        })
+        await difundir_orbitas(codigo, sala)
         while True:
             datos = await asyncio.wait_for(websocket.receive_json(), max(0, vence_en - time.time()))
             if not buscar_sesion(token):
                 await websocket.close(code=1008)
                 break
             if isinstance(datos, dict) and datos.get("tipo") == "alternar_mano":
-                sala = room_manager.obtener_sala(codigo)
-                if sala and usuario.id in sala.participantes:
-                    p = sala.participantes[usuario.id]
-                    p.mano_levantada = not p.mano_levantada
+                mano = room_manager.alternar_mano(codigo, usuario.id)
+                if mano is not None:
                     await room_manager.emitir_evento(codigo, "estado_mano", {
                         "user_id": usuario.id,
-                        "mano_levantada": p.mano_levantada
+                        "mano_levantada": mano,
                     })
     except WebSocketDisconnect:
         pass
@@ -396,6 +386,9 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
     finally:
         conexiones.pop(websocket, None)
         room_manager.desconectar_ws(codigo, websocket)
+        sala = room_manager.obtener_sala(codigo)
+        if sala:
+            await difundir_orbitas(codigo, sala)
 
 
 # -------------------------------------------------------------
