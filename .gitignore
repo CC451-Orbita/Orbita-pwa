@@ -2,6 +2,8 @@ node_modules/
 .DS_Store
 *.log
 .env
+.env.*
+!.env.example
 
 .venv/
 __pycache__/
@@ -11,3 +13,10 @@ __pycache__/
 /orbita.db-*
 /orbita-pwa.zip
 /API_KEYS.md
+
+# Salida y caché de Vite
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/.vite/
+/frontend/.vite-temp/
+/frontend/*.local

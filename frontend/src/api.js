@@ -2,6 +2,29 @@
  * api.js — Cliente HTTP REST y WebSocket para Órbita v3.0
  */
 
+/**
+ * Convierte una respuesta de error de FastAPI en un Error legible.
+ *
+ * FastAPI devuelve `detail` como texto (errores propios, p. ej., 400 o 401) o
+ * como lista de errores de validación (422), cada uno con `loc` y `msg`. El error
+ * resultante lleva `campos`: el nombre de cada campo del cuerpo con problemas
+ * (`username`, `password`, `nombre`…), para mostrar el mensaje junto a él.
+ */
+async function errorDeRespuesta(res, mensajeGeneral) {
+  let detalle = null;
+  try {
+    detalle = (await res.json()).detail;
+  } catch {
+    // Respuesta sin JSON: se usa el mensaje general
+  }
+  const error = new Error(typeof detalle === "string" && detalle.trim() ? detalle : mensajeGeneral);
+  error.estado = res.status;
+  error.campos = Array.isArray(detalle)
+    ? detalle.map(d => (Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : null)).filter(Boolean)
+    : [];
+  return error;
+}
+
 class OrbitaApiClient {
   constructor() {
     this.baseUrl = window.location.origin;
@@ -22,8 +45,7 @@ class OrbitaApiClient {
       })
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Error en el registro");
+      throw await errorDeRespuesta(res, "No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo.");
     }
     return await res.json();
   }
@@ -38,8 +60,7 @@ class OrbitaApiClient {
       })
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || "Credenciales incorrectas");
+      throw await errorDeRespuesta(res, "No se pudo iniciar sesión. Inténtalo de nuevo.");
     }
     return await res.json();
   }
@@ -275,4 +296,4 @@ class OrbitaApiClient {
   }
 }
 
-window.orbitaApi = new OrbitaApiClient();
+export const orbitaApi = new OrbitaApiClient();

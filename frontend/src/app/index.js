@@ -1,0 +1,20 @@
+/**
+ * Componente principal de Alpine (`x-data="orbitaApp"`).
+ *
+ * El estado está en estado.js y los métodos se agrupan por pantalla. Todo se
+ * combina en un solo objeto, así que dentro de cualquier método `this` da acceso
+ * al estado y a los métodos de los demás módulos.
+ */
+import estado from "./estado.js";
+import base from "./base.js";
+import dictado from "./dictado.js";
+import acceso from "./acceso.js";
+import reuniones from "./reuniones.js";
+import salas from "./salas.js";
+import aportes from "./aportes.js";
+import reunion from "./reunion.js";
+import accesibilidad from "./accesibilidad.js";
+
+export function orbitaApp() {
+  return Object.assign(estado(), base, dictado, acceso, reuniones, salas, aportes, reunion, accesibilidad);
+}
