@@ -171,3 +171,20 @@ def test_autorizacion_de_salas_y_sesion(client):
     assert client.post("/api/auth/salir").status_code == 204
     client.cookies.set("orbita_sesion", cookie)
     assert client.get("/api/auth/sesion").status_code == 401
+
+
+def test_minuta_usa_el_registro_de_la_sala(client, monkeypatch):
+    from backend.app.llm_service import llm_service
+
+    monkeypatch.setattr(llm_service, "_invocar_gemini_robusto", lambda *args: None)
+    registrar(client)
+    codigo = client.post("/api/salas", json={"nombre": "Sala de prueba"}).json()["codigo"]
+    assert client.post(f"/api/salas/{codigo}/unirse").status_code == 200
+    assert client.post(
+        f"/api/salas/{codigo}/aportes", json={"texto": "Propuesta de prueba para el jueves."},
+    ).status_code == 200
+    respuesta = client.post(f"/api/salas/{codigo}/minuta")
+    assert respuesta.status_code == 200
+    assert respuesta.json()["fuente"] == "registro"
+    assert "Propuesta de prueba para el jueves." in respuesta.json()["minuta"]
+    assert "Decisiones acordadas" not in respuesta.json()["minuta"]

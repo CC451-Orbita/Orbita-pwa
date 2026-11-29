@@ -4,11 +4,23 @@
 import { orbitaApi } from "../api.js";
 import { SistemaSolar } from "../sistema-solar.js";
 import { marked } from "marked";
+import DOMPurify from "dompurify";
 
 export default {
   /** Acta en HTML a partir del Markdown generado. */
   minutaHtml() {
-    return marked.parse(this.minutaGeneradaMarkdown || "");
+    const html = marked.parse(this.minutaGeneradaMarkdown || "", {
+      walkTokens(token) {
+        if (token.type === "heading") token.depth = token.depth <= 2 ? 3 : 4;
+      },
+    });
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: ["h3", "h4", "p", "br", "hr", "em", "strong",
+        "ul", "ol", "li", "blockquote", "code", "pre", "table", "thead", "tbody", "tr", "th", "td"],
+      ALLOWED_ATTR: [],
+      ALLOW_ARIA_ATTR: false,
+      ALLOW_DATA_ATTR: false,
+    });
   },
 
   // -------------------------------------------------------------
@@ -128,21 +140,30 @@ export default {
   },
 
   async concluirReunion() {
+    if (!this.salaActual || this.cargandoMinuta) return;
     this.cargandoMinuta = true;
+    this.errorMinuta = "";
+    this.minutaGeneradaMarkdown = "";
+    this.fuenteMinuta = null;
     this.navegarA("minuta");
 
     try {
-      const temas = (this.salaActual?.agenda || []).map(t => t.titulo);
-      const res = await orbitaApi.generarMinuta(
-        this.salaActual?.nombre || "Reunión",
-        temas,
-        this.salaActual?.transcripcion || []
-      );
+      const res = await orbitaApi.generarMinuta(this.salaActual.codigo);
       this.minutaGeneradaMarkdown = res.minuta;
+      this.fuenteMinuta = res.fuente;
     } catch (err) {
-      this.minutaGeneradaMarkdown = "## Decisiones acordadas\n- Se revisaron los temas en equilibrio.";
+      this.errorMinuta = err.message || "No se pudo preparar el acta.";
     } finally {
       this.cargandoMinuta = false;
+    }
+  },
+
+  async copiarMinuta() {
+    try {
+      await navigator.clipboard.writeText(this.minutaGeneradaMarkdown);
+      alert("Acta copiada.");
+    } catch {
+      alert("No se pudo copiar el acta. Puedes seleccionar el texto y copiarlo con el teclado.");
     }
   },
 };

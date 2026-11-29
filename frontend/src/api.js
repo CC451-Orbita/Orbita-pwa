@@ -261,17 +261,11 @@ class OrbitaApiClient {
     return await res.json();
   }
 
-  async generarMinuta(nombreSala, temas, transcripcion) {
-    const res = await this.peticion(`/api/ia/minuta`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nombre_sala: nombreSala,
-        temas: temas,
-        transcripcion: transcripcion
-      })
+  async generarMinuta(codigo) {
+    const res = await this.peticion(`/api/salas/${encodeURIComponent(codigo)}/minuta`, {
+      method: "POST"
     });
-    if (!res.ok) throw new Error("Error generando minuta");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo preparar el acta.");
     return await res.json();
   }
 

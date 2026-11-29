@@ -6,11 +6,3 @@ Tareas conocidas que faltan para completar la app. Al terminar una, se borra de 
 
 - **Audio y video en la reunión.** Los botones de micrófono y cámara solo cambian de estado en la interfaz; falta transmitir audio y video entre participantes (por ejemplo, con WebRTC y señalización por el WebSocket de la sala). Hasta entonces, no deben presentarse como una llamada en curso. Si una entrega o demo lo requiere antes, conviene ocultarlos.
 - **Instalación como PWA.** Añadir un manifiesto y un service worker compatibles con la compilación de Vite. La aplicación debe poder instalarse y abrir su interfaz sin conexión, con un aviso al intentar acceder a una reunión sin red.
-
-## Seguridad
-
-- **Acta sin sanear.** El acta se convierte de Markdown a HTML con `marked` y se inserta con `x-html` (`minutaHtml()` en `src/app/reunion.js`). Como el texto viene de Gemini, conviene sanearlo (por ejemplo, con DOMPurify) antes de mostrarlo.
-
-## Interfaz
-
-- **Acta con contenido real.** Revisar la pantalla del acta con una minuta generada.

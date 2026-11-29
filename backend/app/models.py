@@ -142,9 +142,3 @@ class RoomState(BaseModel):
     indice_equilibrio: int = 100
     creado_en: float = Field(default_factory=time.time)
     cerrada: bool = False
-
-
-class SummaryPromptRequest(BaseModel):
-    nombre_sala: str
-    temas: List[str]
-    transcripcion: List[Dict[str, Any]]

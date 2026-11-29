@@ -105,6 +105,10 @@ Módulo `frontend/src/cielo.js`. Se activa con `<canvas class="cielo">` y se con
 - **Encabezados:** la página tiene un único `h1` («Órbita», solo para lectores de pantalla) y cada pantalla abre con su `h2`.
 - **Elementos interactivos dibujados en SVG** (planetas): `role="button"`, `tabindex="0"`, respuesta a Enter y Espacio, anillo de foco visible y `aria-label` con nombre y porcentaje.
 
+## Acta de la reunión
+
+El acta conserva la jerarquía de títulos y listas. Identifica si el contenido es un borrador de Gemini o un registro de agenda y aportes. Si falla la solicitud, muestra un mensaje y permite reintentar.
+
 ## Textos de la interfaz
 
 - Siguen `.agents/rules/AGENTS.md`: *sentence case*, signos dobles, espacio antes de `%` («100 %»).

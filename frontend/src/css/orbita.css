@@ -898,3 +898,33 @@ summary.boton::-webkit-details-marker {
     display: none;
   }
 }
+
+/* El Markdown conserva jerarquía y sangría tras el reset de Tailwind. */
+.acta-contenido {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+
+.acta-contenido > * + * { margin-top: 0.75rem; }
+.acta-contenido :is(h3, h4) { font-weight: 700; }
+.acta-contenido h3 { font-size: 1.15em; }
+.acta-contenido ul { list-style: disc; padding-inline-start: 1.5rem; }
+.acta-contenido ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.acta-contenido :is(th, td) { border: 1px solid var(--trazo); padding: 0.25rem 0.5rem; }
+.acta-contenido pre { white-space: pre-wrap; }
+.acta-contenido blockquote { border-inline-start: 2px solid var(--trazo); padding-inline-start: 0.75rem; }
+
+@media print {
+  body:has(.pantalla-acta:not([style*="display: none"])) {
+    color: black;
+    background: white;
+  }
+  body:has(.pantalla-acta:not([style*="display: none"])) > :is(header, footer),
+  .pantalla-acta .acta-acciones { display: none !important; }
+  .pantalla-acta :is(.tarjeta-vidrio, .acta-contenido) {
+    color: black;
+    background: white;
+    box-shadow: none;
+  }
+}

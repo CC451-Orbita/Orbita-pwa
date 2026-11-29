@@ -96,6 +96,8 @@ export default () => ({
 
   // Minuta ejecutiva
   minutaGeneradaMarkdown: "",
+  errorMinuta: "",
+  fuenteMinuta: null,
   cargandoMinuta: false,
 
   // Accesibilidad

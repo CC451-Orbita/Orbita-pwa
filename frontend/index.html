@@ -1002,46 +1002,41 @@ Acuerdos y cierre</textarea>
     </section>
 
     <!-- 7. PANTALLA: MINUTA Y ACUERDOS -->
-    <section x-show="vista === 'minuta'" class="max-w-2xl w-full mx-auto" x-transition>
+    <section x-show="vista === 'minuta'" class="pantalla-acta max-w-2xl w-full mx-auto" x-transition>
       <div class="tarjeta-vidrio rounded-2xl p-6 sm:p-7">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-          <div>
-            <span class="text-xs text-amber-500 font-bold">Acta ejecutiva</span>
-            <h2 class="titulo-pantalla mt-1" x-text="salaActual ? salaActual.nombre : 'Reunión'"></h2>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">
+          <div class="min-w-0 break-words">
+            <span class="text-xs text-amber-500 font-bold">Acta de la reunión</span>
+            <h2 class="titulo-pantalla mt-1" x-text="salaActual?.nombre || 'Reunión'"></h2>
           </div>
           <div class="text-right">
-            <span class="text-xs text-slate-400 block">Balance final:</span>
-            <span class="text-base font-extrabold text-sky-400" x-text="`${salaActual ? salaActual.indice_equilibrio : 100}%`"></span>
+            <span class="text-xs text-slate-400 block">Equilibrio final</span>
+            <span class="text-base font-extrabold text-sky-400" x-text="`${salaActual?.indice_equilibrio ?? 100} %`"></span>
           </div>
         </div>
 
-        <template x-if="cargandoMinuta">
-          <div class="py-10 text-center text-sky-400 animate-pulse font-medium text-xs">
-            Sintetizando decisiones con Gemini 3.8 Flash...
-          </div>
-        </template>
+        <p x-show="cargandoMinuta" role="status" class="py-8 text-center text-sky-400 text-sm">
+          Preparando el borrador del acta…
+        </p>
 
-        <template x-if="!cargandoMinuta">
-          <div>
-            <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs leading-relaxed prose prose-invert max-w-none mb-5"
-                 x-html="minutaHtml()"></div>
+        <div x-show="errorMinuta" class="mb-5">
+          <p role="alert" class="mb-3 text-red-300" x-text="errorMinuta"></p>
+          <button type="button" class="boton boton-primario" @click="concluirReunion()">Reintentar</button>
+        </div>
 
-            <div class="flex flex-wrap gap-2.5">
-              <button class="boton boton-primario flex-1"
-                      @click="navigator.clipboard.writeText(minutaGeneradaMarkdown); alert('Minuta copiada');">
-                Copiar minuta
-              </button>
-              <button class="boton boton-secundario flex-1"
-                      @click="window.print()">
-                Imprimir o PDF
-              </button>
-              <button class="boton boton-secundario"
-                      @click="navegarA('salas')">
-                Volver a salas
-              </button>
-            </div>
-          </div>
-        </template>
+        <div x-show="fuenteMinuta">
+          <p class="text-sm text-slate-300 mb-3" x-text="fuenteMinuta === 'gemini'
+            ? 'Borrador de Gemini. Revisa el contenido antes de compartirlo.'
+            : 'Registro de agenda y aportes. Revisa el contenido y añade los acuerdos que falten.'"></p>
+          <div class="acta-contenido p-4 rounded-xl bg-slate-900/60 border border-slate-800 mb-5"
+               x-html="minutaHtml()"></div>
+        </div>
+
+        <div class="acta-acciones flex flex-wrap gap-2.5">
+          <button type="button" x-show="fuenteMinuta" class="boton boton-primario" @click="copiarMinuta()">Copiar acta</button>
+          <button type="button" x-show="fuenteMinuta" class="boton boton-secundario" @click="window.print()">Imprimir o guardar PDF</button>
+          <button type="button" class="boton boton-secundario" @click="navegarA('salas')">Volver a salas</button>
+        </div>
       </div>
     </section>
 

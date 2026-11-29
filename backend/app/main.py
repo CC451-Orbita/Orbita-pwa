@@ -17,8 +17,7 @@ from .models import (
     UserRegister, UserLogin, UserProfile, RoomCreate, RoomState,
     ContributionCreate, ChatMessageCreate, AgentChatRequest, AgendaAddRequest,
     SaveMeetingLinkRequest, SpeechPlanRequest, SpeechAssistRequest, InviteParticipantRequest,
-    GenerateContributionFormatRequest, ReviewContributionFormatRequest,
-    SummaryPromptRequest
+    GenerateContributionFormatRequest, ReviewContributionFormatRequest
 )
 from .database import (
     registrar_usuario_bd, autenticar_usuario_bd,
@@ -317,14 +316,15 @@ def asistir_speech_preparacion(datos: SpeechAssistRequest):
     return {"status": "ok", "asistencia": resultado}
 
 
-@app.post("/api/ia/minuta", dependencies=[Depends(usuario_autenticado)])
-def generar_minuta_reunion(req: SummaryPromptRequest):
-    minuta = llm_service.generar_minuta_reunion(
-        nombre_sala=req.nombre_sala,
-        temas=req.temas,
-        transcripcion=req.transcripcion
+@app.post("/api/salas/{codigo}/minuta")
+def generar_minuta_reunion(codigo: str, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario)
+    minuta, fuente = llm_service.generar_minuta_reunion(
+        nombre_sala=sala.nombre,
+        temas=[tema.titulo for tema in sala.agenda],
+        transcripcion=sala.transcripcion,
     )
-    return {"status": "ok", "minuta": minuta}
+    return {"status": "ok", "minuta": minuta, "fuente": fuente}
 
 
 # -------------------------------------------------------------

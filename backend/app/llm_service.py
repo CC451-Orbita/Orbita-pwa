@@ -279,31 +279,30 @@ class LLMService:
             "consejo_oratoria": "Mantén un tono calmo, pausado y haz énfasis en la propuesta de acción."
         }
 
-    def generar_minuta_reunion(self, nombre_sala: str, temas: List[str], transcripcion: List[Dict[str, Any]]) -> str:
-        resumen_aportes = "\n".join([
-            f"- {a.get('nombre', 'Participante')}: {a.get('texto', '')}"
-            for a in transcripcion[-25:]
-        ])
-        prompt = (
-            f"Genera la minuta ejecutiva en Markdown de la reunión '{nombre_sala}'.\n"
-            f"Temas tratados: {', '.join(temas)}.\n"
-            f"Aportes oficiales:\n{resumen_aportes or 'Sin aportes registrados'}\n\n"
-            "Estructura:\n## Decisiones acordadas\n## Próximos pasos\n## Balance de participación"
+    def generar_minuta_reunion(
+        self, nombre_sala: str, temas: List[str], transcripcion: List[Dict[str, Any]]
+    ) -> tuple[str, str]:
+        resumen_aportes = "\n".join(
+            f"- {aporte['nombre']}: {aporte['texto']}" for aporte in transcripcion[-25:]
         )
-        minuta_txt = self._invocar_gemini_robusto(
-            prompt,
-            types.GenerateContentConfig(temperature=0.2, max_output_tokens=500)
-        )
-        if minuta_txt:
-            return minuta_txt
+        if resumen_aportes:
+            prompt = (
+                f"Redacta un borrador de acta en Markdown para la reunión {nombre_sala!r}.\n"
+                f"Agenda: {', '.join(temas)}.\n"
+                f"Registro de aportes oficiales:\n{resumen_aportes}\n\n"
+                "Usa las secciones Propuestas registradas y Decisiones explícitas. "
+                "Distingue propuestas de acuerdos. Si no consta una decisión, indícalo. "
+                "Omite responsables, fechas y resultados que no estén en el registro."
+            )
+            borrador = self._invocar_gemini_robusto(
+                prompt, types.GenerateContentConfig(temperature=0.2, max_output_tokens=700)
+            )
+            if borrador:
+                return borrador, "gemini"
 
-        return (
-            f"## Decisiones acordadas\n\n"
-            f"- Se concluyeron los temas: {', '.join(temas)}.\n"
-            f"- Se registraron los aportes formales del equipo con equidad.\n\n"
-            f"## Próximos pasos\n\n"
-            f"- Ejecución y seguimiento en la siguiente sesión."
-        )
+        temas_lista = "\n".join(f"- {tema}" for tema in temas)
+        contenido = resumen_aportes or "Aún no se han publicado aportes en esta sala."
+        return f"## Agenda\n\n{temas_lista}\n\n## Aportes registrados\n\n{contenido}", "registro"
 
 
 llm_service = LLMService()
