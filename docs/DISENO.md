@@ -63,7 +63,7 @@ Reglas:
 
 - **Selector de vista** (`.selector-vista` + `.opcion-vista`): un solo control con opciones y `aria-pressed`. La opción activa se marca en azafrán. En móvil se convierte en pestañas con ícono y texto corto.
 - **Barra superior en móvil.** El tema y su porcentaje de equilibrio comparten una fila con «Compartir» y «Publicar aporte». Las pestañas ocupan la fila siguiente. Los controles conservan un área táctil de al menos 44 px de alto.
-- **Barra de controles de la llamada** (`.controles-reunion` + `.control-llamada`): barra flotante centrada. Cada control muestra un ícono y un texto que cambia con el estado («Silenciado», «Mano levantada»). En pantallas de menos de 640 px, el texto queda solo para lectores de pantalla. `apagado` marca en rojo y `destacado` en azafrán.
+- **Barra de controles de la llamada** (`.controles-reunion` + `.control-llamada`): barra flotante centrada. En pantallas de hasta 640 px, los cuatro botones reparten el ancho en una sola fila y muestran íconos con nombres accesibles. `apagado` marca en rojo y `destacado` en azafrán.
 
 - **Audio y video:** la cámara propia y las de participantes aparecen en una cuadrícula compacta debajo de la vista de reunión. Los dispositivos empiezan apagados, se activan por separado y se liberan al salir. Los controles conservan un nombre accesible estable y comunican su estado con `aria-pressed`. Si el navegador bloquea la reproducción automática, aparece un botón para escuchar la llamada, incluso con ambas cámaras apagadas.
 
@@ -110,7 +110,9 @@ Módulo `frontend/src/cielo.js`. Se activa con `<canvas class="cielo">` y se con
 
 ## Acta de la reunión
 
-El acta conserva la jerarquía de títulos y listas. Identifica si el contenido es un borrador de Gemini o un registro de agenda y aportes. Si falla la solicitud, muestra un mensaje y permite reintentar.
+Durante la reunión, el panel «Subtítulos en directo» indica si la pista propia está autorizada y si se está capturando. Cada fragmento muestra su tiempo y la cuenta que lo envió. El texto puede recorrerse con el teclado. Los aportes escritos conservan su vista propia. La explicación del permiso se muestra antes de autorizar. Después se conserva un estado breve y el botón para retirar el permiso. En el panel Agente se puede preguntar sobre subtítulos recientes o pedir preguntas para intervenir.
+
+El anfitrión confirma el cierre para congelar el registro. En la revisión ve un solo borrador editable y puede consultar los subtítulos y aportes originales. El equipo ve el acta cuando el anfitrión la publica. Cada participante abre su devolución privada con una acción propia. Las salidas distinguen el contenido generado por Gemini del registro que se muestra como respaldo. Las solicitudes fallidas permiten reintentar.
 
 ## Textos de la interfaz
 

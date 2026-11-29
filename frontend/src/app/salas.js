@@ -58,6 +58,7 @@ export default {
     }
     try {
       const s = await orbitaApi.unirseASala(codigo);
+      if (this.salaActual?.codigo !== s.codigo) this.restablecerChatAgente();
       this.salaActual = s;
       this.codigoSalaActual = s.codigo;
       await this.cargarSpeechParaSalaActual();

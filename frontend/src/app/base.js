@@ -8,7 +8,10 @@ export default {
   async init() {
     window.addEventListener("pagehide", () => this.terminarLlamada());
     window.addEventListener("pageshow", evento => {
-      if (evento.persisted && this.vista === "reunion") this.iniciarLlamada();
+      if (evento.persisted && this.vista === "reunion") {
+        this.iniciarLlamada();
+        void this.cargarEstadoVoz();
+      }
     });
     window.addEventListener("orbita:sesion-vencida", () => this.limpiarSesion("auth"));
     this.cargarPreferenciasAccesibilidad();
@@ -35,6 +38,8 @@ export default {
   limpiarSesion(vista) {
     this.cerrarAviso();
     this.terminarLlamada();
+    this.restablecerCierre();
+    this.restablecerChatAgente();
     orbitaApi.desconectarWs();
     this.usuario = null;
     this.salaActual = null;
@@ -53,13 +58,23 @@ export default {
   },
 
   navegarA(nuevaVista) {
+    if (nuevaVista === "espera" && this.salaActual?.cerrada) {
+      this.mostrarCierre();
+      return;
+    }
     if (this.vista === "reunion" && nuevaVista !== "reunion") this.terminarLlamada();
-    const vistasDeSala = ["espera", "reunion"];
+    if (this.vista === "minuta" && nuevaVista !== "minuta") this.restablecerCierre();
+    const vistasDeSala = ["espera", "reunion", "minuta"];
     if (vistasDeSala.includes(this.vista) && !vistasDeSala.includes(nuevaVista)) {
       orbitaApi.desconectarWs();
     }
-    this.vista = nuevaVista;
-    if (nuevaVista === "reunion") this.iniciarLlamada();
+    if (nuevaVista === "reunion" && this.vista !== "reunion") {
+      this.vista = nuevaVista;
+      this.iniciarLlamada();
+      void this.cargarEstadoVoz();
+    } else {
+      this.vista = nuevaVista;
+    }
     if (nuevaVista === "salas") {
       this.cargarMisReuniones();
     }

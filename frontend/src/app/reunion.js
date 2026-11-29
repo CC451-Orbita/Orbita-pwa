@@ -1,10 +1,8 @@
 /**
- * reunion.js — Sistema solar, eventos en tiempo real, controles de la llamada y acta.
+ * reunion.js — Sistema solar, eventos en tiempo real y controles de la llamada.
  */
 import { orbitaApi } from "../api.js";
 import { SistemaSolar } from "../sistema-solar.js";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 
 const enumerarPersonas = new Intl.ListFormat("es", { type: "conjunction" });
 let audioTurno;
@@ -26,22 +24,6 @@ function sonarTurno() {
 }
 
 export default {
-  /** Acta en HTML a partir del Markdown generado. */
-  minutaHtml() {
-    const html = marked.parse(this.minutaGeneradaMarkdown || "", {
-      walkTokens(token) {
-        if (token.type === "heading") token.depth = token.depth <= 2 ? 3 : 4;
-      },
-    });
-    return DOMPurify.sanitize(html, {
-      ALLOWED_TAGS: ["h3", "h4", "p", "br", "hr", "em", "strong",
-        "ul", "ol", "li", "blockquote", "code", "pre", "table", "thead", "tbody", "tr", "th", "td"],
-      ALLOWED_ATTR: [],
-      ALLOW_ARIA_ATTR: false,
-      ALLOW_DATA_ATTR: false,
-    });
-  },
-
   // -------------------------------------------------------------
   // RADAR Y WEBSOCKETS
   // -------------------------------------------------------------
@@ -76,7 +58,9 @@ export default {
     if (tipo === "sala_actualizada") {
       if (this.salaActual?.codigo === datos.codigo) {
         this.salaActual = datos;
+        this.sincronizarSegmentosVoz(datos.voz_segmentos);
         this.actualizarRadar();
+        if (datos.cerrada && ["espera", "reunion"].includes(this.vista)) this.mostrarCierre();
       }
     } else if (tipo === "participante_ingreso") {
       if (this.salaActual) {
@@ -115,21 +99,30 @@ export default {
       if (this.salaActual) {
         this.salaActual.agenda = datos.agenda;
       }
-    } else if (tipo === "actualizacion_orbita") {
-      if (this.salaActual) {
-        datos.participantes.forEach(p => {
+    } else if (tipo === "actualizacion_orbita" || tipo === "segmento_voz") {
+      if (this.salaActual && (tipo !== "segmento_voz" || this.vista !== "minuta")) {
+        if (tipo === "segmento_voz") this.recibirSegmentoVoz(datos.segmento);
+        datos.participantes?.forEach(p => {
           this.salaActual.participantes[p.id] = p;
         });
-        this.salaActual.indice_equilibrio = datos.indice_equilibrio;
+        if (typeof datos.indice_equilibrio === "number") {
+          this.salaActual.indice_equilibrio = datos.indice_equilibrio;
+        }
         this.actualizarRadar();
       }
     } else if (tipo === "cambio_tema") {
       if (this.salaActual) {
         this.salaActual.tema_activo = datos.tema_activo;
-        this.salaActual.cerrada = datos.cerrada;
-        if (datos.cerrada) {
-          this.concluirReunion();
-        }
+        if (datos.agenda) this.salaActual.agenda = datos.agenda;
+      }
+    } else if (tipo === "reunion_cerrada") {
+      if (this.salaActual?.codigo === datos.codigo && ["espera", "reunion"].includes(this.vista)) {
+        this.salaActual.cerrada = true;
+        this.mostrarCierre(this.esAnfitrion());
+      }
+    } else if (tipo === "acta_publicada") {
+      if (this.vista === "minuta" && this.salaActual?.codigo === datos.codigo) {
+        void this.cargarActa();
       }
     } else if (tipo === "estado_mano") {
       const participante = this.salaActual?.participantes[datos.user_id];
@@ -163,6 +156,10 @@ export default {
 
   entrarAReunion() {
     if (!this.permitirAccesoConConexion()) return;
+    if (this.salaActual?.cerrada) {
+      this.mostrarCierre();
+      return;
+    }
     try {
       if (window.AudioContext) {
         audioTurno ??= new AudioContext();
@@ -175,34 +172,17 @@ export default {
   },
 
   async avanzarTema() {
-    if (!this.salaActual) return;
+    if (!this.salaActual || this.salaActual.cerrada) return;
+    const codigo = this.salaActual.codigo;
     try {
-      await orbitaApi.avanzarSiguienteTema(this.salaActual.codigo);
+      const resultado = await orbitaApi.avanzarSiguienteTema(codigo);
+      if (this.salaActual?.codigo === codigo) {
+        this.salaActual.tema_activo = resultado.tema_activo;
+        if (resultado.agenda) this.salaActual.agenda = resultado.agenda;
+      }
     } catch (err) {
       this.mostrarAviso(`No se pudo avanzar al siguiente tema. ${err.message}`, "error");
     }
   },
 
-  async concluirReunion() {
-    if (!this.salaActual || this.cargandoMinuta) return;
-    this.cargandoMinuta = true;
-    this.errorMinuta = "";
-    this.minutaGeneradaMarkdown = "";
-    this.fuenteMinuta = null;
-    this.navegarA("minuta");
-
-    try {
-      const res = await orbitaApi.generarMinuta(this.salaActual.codigo);
-      this.minutaGeneradaMarkdown = res.minuta;
-      this.fuenteMinuta = res.fuente;
-    } catch (err) {
-      this.errorMinuta = err.message || "No se pudo preparar el acta.";
-    } finally {
-      this.cargandoMinuta = false;
-    }
-  },
-
-  copiarMinuta() {
-    return this.copiarConAviso(this.minutaGeneradaMarkdown, "Acta copiada.");
-  },
 };

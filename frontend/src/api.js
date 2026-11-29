@@ -140,7 +140,7 @@ class OrbitaApiClient {
 
   async unirseASala(codigo) {
     const res = await this.peticion(`/api/salas/${codigo}/unirse`, { method: "POST" });
-    if (!res.ok) throw new Error("No se pudo unir a la sala");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo ingresar a la sala.");
     return await res.json();
   }
 
@@ -150,7 +150,7 @@ class OrbitaApiClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ titulo: titulo })
     });
-    if (!res.ok) throw new Error("Error al agregar tema");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo añadir el tema.");
     return await res.json();
   }
 
@@ -171,7 +171,7 @@ class OrbitaApiClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ texto: texto })
     });
-    if (!res.ok) throw new Error("Error al enviar mensaje");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo enviar el mensaje.");
     return await res.json();
   }
 
@@ -181,7 +181,7 @@ class OrbitaApiClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(aporteObj)
     });
-    if (!res.ok) throw new Error("Error al enviar aporte");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo publicar el aporte.");
     return await res.json();
   }
 
@@ -189,24 +189,21 @@ class OrbitaApiClient {
     const res = await this.peticion(`/api/salas/${codigo}/siguiente-tema`, {
       method: "POST"
     });
-    if (!res.ok) throw new Error("Error al avanzar tema");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo avanzar la agenda.");
     return await res.json();
   }
 
   // Chat con Agente de IA
-  async chatConAgente(temaActual, agenda, aportesPrevios, mensaje, historial = []) {
-    const res = await this.peticion(`/api/ia/chat-agente`, {
+  async chatConAgente(codigo, mensaje, historial) {
+    const res = await this.peticion(`/api/salas/${encodeURIComponent(codigo)}/agente`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        tema_actual: temaActual,
-        agenda: agenda,
-        aportes_previos: aportesPrevios,
         mensaje_usuario: mensaje,
         historial: historial
       })
     });
-    if (!res.ok) throw new Error("Error en el chat con el agente");
+    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo consultar al agente.");
     return await res.json();
   }
 
@@ -261,12 +258,39 @@ class OrbitaApiClient {
     return await res.json();
   }
 
-  async generarMinuta(codigo) {
-    const res = await this.peticion(`/api/salas/${encodeURIComponent(codigo)}/minuta`, {
-      method: "POST"
-    });
-    if (!res.ok) throw await errorDeRespuesta(res, "No se pudo preparar el acta.");
+  async peticionCierre(codigo, recurso, metodo, datos, mensaje) {
+    const opciones = { method: metodo, cache: "no-store" };
+    if (datos) {
+      opciones.headers = { "Content-Type": "application/json" };
+      opciones.body = JSON.stringify(datos);
+    }
+    const res = await this.peticion(`/api/salas/${encodeURIComponent(codigo)}/${recurso}`, opciones);
+    if (!res.ok) throw await errorDeRespuesta(res, mensaje);
     return await res.json();
+  }
+
+  cerrarReunion(codigo) {
+    return this.peticionCierre(codigo, "cerrar", "POST", null, "No se pudo cerrar la reunión.");
+  }
+
+  obtenerActa(codigo) {
+    return this.peticionCierre(codigo, "acta", "GET", null, "No se pudo consultar el acta.");
+  }
+
+  generarActa(codigo) {
+    return this.peticionCierre(codigo, "acta/generar", "POST", null, "No se pudo preparar el borrador del acta.");
+  }
+
+  guardarActa(codigo, minuta) {
+    return this.peticionCierre(codigo, "acta", "PUT", { minuta }, "No se pudo guardar el borrador.");
+  }
+
+  publicarActa(codigo, minuta) {
+    return this.peticionCierre(codigo, "acta/publicar", "POST", { minuta }, "No se pudo publicar el acta.");
+  }
+
+  obtenerDevolucion(codigo) {
+    return this.peticionCierre(codigo, "devolucion", "POST", null, "No se pudo consultar tu devolución.");
   }
 
   conectarWs(codigo, alRecibir) {

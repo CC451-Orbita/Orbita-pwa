@@ -787,7 +787,7 @@ Acuerdos y cierre</textarea>
               <!-- Mensajes del chat con el agente -->
               <div id="contenedor-chat-agente" class="flex-1 overflow-y-auto space-y-2 mb-2 pr-1 text-xs">
                 <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
-                  Hola, soy tu asistente de deliberación. Tomo en cuenta el tema actual y los aportes publicados. Conversemos para estructurar tu propuesta.
+                  Pregúntame sobre los subtítulos recientes o pídeme preguntas para intervenir.
                 </div>
                 <template x-for="(ch, idx) in historialChatAgente" :key="idx">
                   <div class="p-2 rounded-lg text-xs leading-relaxed"
@@ -800,8 +800,8 @@ Acuerdos y cierre</textarea>
 
               <!-- Formulario de chat simple con opción de voz -->
               <form @submit.prevent="enviarMensajeAgente()" class="flex gap-1.5">
-                <input type="text" x-model="mensajeAgenteInput" aria-label="Pregunta para el agente" placeholder="Pregunta o debate una idea con el agente..."
-                       class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-sol">
+                <input type="text" x-model="mensajeAgenteInput" maxlength="2000" aria-label="Pregunta para el agente" placeholder="Pregunta al agente…"
+                       class="min-w-0 flex-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-sol">
                 <button type="button" @click="alternarDictadoPorVoz('agente')"
                         class="px-2 py-1.5 rounded-lg border text-xs transition"
                         :class="dictandoEn === 'agente' ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'"
@@ -914,10 +914,14 @@ Acuerdos y cierre</textarea>
               </template>
             </div>
 
-            <button class="boton boton-secundario w-full mt-2.5" x-show="esAnfitrion()"
-                    @click="avanzarTema()">
-              Siguiente tema o cerrar
-            </button>
+            <button type="button" class="boton boton-secundario w-full mt-2.5"
+                    x-show="esAnfitrion() && !salaActual?.cerrada && !salaActual?.tema_activo?.completado"
+                    @click="avanzarTema()"
+                    x-text="salaActual?.tema_activo?.id === salaActual?.agenda?.at(-1)?.id
+                      ? 'Marcar último tema como completado' : 'Siguiente tema'"></button>
+            <p class="mt-2 text-xs text-slate-400" x-show="salaActual?.tema_activo?.completado">
+              Agenda completada. El anfitrión puede cerrar la reunión.
+            </p>
           </div>
 
         </div>
@@ -993,6 +997,53 @@ Acuerdos y cierre</textarea>
         </form>
       </dialog>
 
+      <section aria-labelledby="titulo-voz" class="tarjeta-vidrio rounded-xl px-2 py-1.5 sm:p-3 mt-2 grid gap-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="min-w-0">
+            <h3 id="titulo-voz" class="text-sm font-bold">Subtítulos en directo</h3>
+            <p x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente" class="text-xs text-slate-300" role="status"
+               x-text="vozCapturando ? 'Transcribiendo tu micrófono…' : (vozPreparando ? 'Preparando captura…' : (micActivo ? 'Captura en pausa' : 'Micrófono apagado'))"></p>
+          </div>
+          <button type="button" class="boton boton-secundario boton-compacto" @click="cambiarAutorizacionVoz()"
+                  x-show="vozHabilitada && !vozCerrada" :disabled="vozCambiandoPermiso"
+                  :aria-describedby="vozAutorizada ? null : 'detalle-permiso-voz'"
+                  x-text="vozAutorizada ? 'Retirar permiso' : 'Autorizar voz'"></button>
+        </div>
+        <p id="detalle-permiso-voz" x-show="vozHabilitada && !vozCerrada && !vozAutorizada" class="text-xs text-slate-300">
+          Gemini recibe fragmentos de tu micrófono. El texto se guarda en la sala y se usa en el agente y el cierre.
+        </p>
+
+        <p x-show="vozCargando" class="text-xs text-slate-300" role="status">Comprobando la disponibilidad de los subtítulos…</p>
+        <p x-show="vozHabilitada === false && !vozCerrada" class="text-xs text-slate-300">
+          Para activar la transcripción, el servidor tiene que configurar Gemini.
+        </p>
+        <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="prepararCapturaVoz()"
+                x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente && micActivo && !vozCapturando && !vozPreparando">
+          Reanudar captura
+        </button>
+        <p x-show="vozRetiroPendiente" class="text-xs text-slate-300" role="status">
+          Se detuvo la captura mientras el servidor confirma el retiro de la autorización.
+        </p>
+        <p x-show="vozError" class="text-xs text-rose-300" role="alert" x-text="vozError"></p>
+        <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="cargarEstadoVoz()"
+                x-show="vozError && vozHabilitada === null && !vozCargando">Volver a comprobar subtítulos</button>
+        <p x-show="vozOmisiones" class="text-xs text-slate-300" role="status">
+          Algunos fragmentos de voz quedaron sin transcribir.
+        </p>
+        <div x-ref="registroVoz" tabindex="0" role="log" aria-label="Subtítulos de la sala" aria-relevant="additions"
+             x-show="vozSegmentos.length" class="max-h-24 sm:max-h-36 overflow-y-auto rounded-lg border border-slate-700 px-2 py-1.5">
+          <ol class="grid gap-2 text-xs">
+            <template x-for="segmento in vozSegmentos" :key="segmento.id">
+              <li class="break-words">
+                <span class="font-mono text-slate-400" x-text="marcaVoz(segmento.inicio_ms)"></span>
+                <strong class="text-sky-300 ml-1" x-text="segmento.nombre"></strong>
+                <p class="text-slate-100" x-text="segmento.texto"></p>
+              </li>
+            </template>
+          </ol>
+        </div>
+      </section>
+
       <section class="grid gap-2 py-2" aria-label="Audio y video de la reunión"
                x-show="estadoLlamada || mensajeLlamada || camActiva || mediosRemotos.length"
                x-cloak>
@@ -1058,19 +1109,39 @@ Acuerdos y cierre</textarea>
 
         <span class="controles-separador" aria-hidden="true"></span>
 
-        <button type="button" class="boton boton-peligro" @click="concluirReunion()">
-          <i data-lucide="phone-off" class="w-4 h-4"></i><span>Concluir reunión</span>
+        <button type="button" class="boton boton-peligro" x-show="esAnfitrion()" @click="pedirCierreReunion()"
+                aria-label="Cerrar reunión" title="Cerrar reunión">
+          <i data-lucide="phone-off" class="w-4 h-4" aria-hidden="true"></i><span class="control-llamada-texto">Cerrar reunión</span>
+        </button>
+        <button type="button" class="boton boton-peligro" x-show="!esAnfitrion()" @click="navegarA('salas')"
+                aria-label="Salir de la reunión" title="Salir de la reunión">
+          <i data-lucide="phone-off" class="w-4 h-4" aria-hidden="true"></i><span class="control-llamada-texto">Salir de la reunión</span>
         </button>
       </div>
+
+      <dialog x-ref="confirmarCierre" aria-labelledby="titulo-confirmar-cierre" aria-describedby="detalle-confirmar-cierre"
+              @cancel="if (cerrandoReunion) $event.preventDefault()"
+              class="editor-aporte rounded-xl border border-slate-700 bg-slate-950 p-4 text-slate-100">
+        <h3 id="titulo-confirmar-cierre" class="text-lg font-bold mb-2">¿Cerrar la reunión para todos?</h3>
+        <p id="detalle-confirmar-cierre" class="text-sm text-slate-300 mb-4">
+          Se congelará el registro. Si la transcripción está activa, espera a ver los últimos subtítulos antes de cerrar.
+        </p>
+        <div class="flex flex-wrap gap-2 justify-end">
+          <button type="button" class="boton boton-secundario" autofocus
+                  :disabled="cerrandoReunion" @click="$refs.confirmarCierre.close()">Volver</button>
+          <button type="button" class="boton boton-peligro" :disabled="cerrandoReunion"
+                  @click="cerrarReunion()" x-text="cerrandoReunion ? 'Cerrando reunión…' : 'Cerrar para todos'"></button>
+        </div>
+      </dialog>
     </section>
 
-    <!-- 7. PANTALLA: MINUTA Y ACUERDOS -->
+    <!-- 7. PANTALLA: ACTA Y DEVOLUCIÓN -->
     <section x-show="vista === 'minuta'" class="pantalla-acta max-w-2xl w-full mx-auto" x-transition>
       <div class="tarjeta-vidrio rounded-2xl p-6 sm:p-7">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">
           <div class="min-w-0 break-words">
-            <span class="text-xs text-amber-500 font-bold">Acta de la reunión</span>
-            <h2 class="titulo-pantalla mt-1" x-text="salaActual?.nombre || 'Reunión'"></h2>
+            <span class="text-xs text-sky-300 font-bold">Acta de la reunión</span>
+            <h2 class="titulo-pantalla mt-1" x-ref="tituloActa" tabindex="-1" x-text="salaActual?.nombre || 'Reunión'"></h2>
           </div>
           <div class="text-right">
             <span class="text-xs text-slate-400 block">Equilibrio final</span>
@@ -1078,27 +1149,95 @@ Acuerdos y cierre</textarea>
           </div>
         </div>
 
-        <p x-show="cargandoMinuta" role="status" class="py-8 text-center text-sky-400 text-sm">
-          Preparando el borrador del acta…
+        <p role="status" class="print:hidden text-sky-300 text-sm mb-3" x-show="operacionActa"
+           x-text="{ consultar: 'Consultando acta…', generar: 'Preparando el borrador…', guardar: 'Guardando borrador…', publicar: 'Publicando acta…' }[operacionActa] || ''"></p>
+        <p role="alert" x-show="errorActa" class="print:hidden mb-3 text-red-300" x-text="errorActa"></p>
+
+        <div x-show="estadoActa === 'pendiente' && esAnfitrion() && !operacionActa" class="print:hidden mb-4">
+          <p class="text-sm text-slate-300 mb-3">Genera un borrador a partir del registro final y revísalo antes de compartirlo.</p>
+          <button type="button" class="boton boton-primario" @click="generarActa()">Generar borrador</button>
+        </div>
+        <p x-show="estadoActa === 'pendiente' && !esAnfitrion()" class="print:hidden mb-4 text-sm text-slate-300">
+          El acta aparecerá aquí cuando el anfitrión la revise y la publique.
+        </p>
+        <p x-show="estadoActa === 'generando' && !operacionActa" class="print:hidden mb-4 text-sm text-slate-300">
+          El borrador se está preparando. Actualiza el estado para consultarlo.
         </p>
 
-        <div x-show="errorMinuta" class="mb-5">
-          <p role="alert" class="mb-3 text-red-300" x-text="errorMinuta"></p>
-          <button type="button" class="boton boton-primario" @click="concluirReunion()">Reintentar</button>
+        <details x-show="esAnfitrion() && estadoActa !== 'publicada'" class="print:hidden mb-4 rounded-lg border border-slate-700 px-3">
+          <summary class="min-h-11 py-3 cursor-pointer text-sm font-bold">Consultar el registro de la reunión</summary>
+          <p x-show="cargandoRegistroCierre" class="text-sm mb-3" role="status">Consultando el registro…</p>
+          <div x-show="errorRegistroCierre" class="mb-3">
+            <p class="text-sm text-red-300 mb-2" role="alert" x-text="errorRegistroCierre"></p>
+            <button type="button" class="boton boton-secundario" @click="cargarRegistroCierre()">Reintentar consulta</button>
+          </div>
+          <div x-show="registroCierre" class="max-h-56 overflow-y-auto pb-3 space-y-2 text-sm">
+            <p x-show="registroCierre && !registroCierre.voz.length && !registroCierre.aportes.length">No hay intervenciones registradas.</p>
+            <template x-for="segmento in (registroCierre?.voz || [])" :key="segmento.id">
+              <div class="break-words">
+                <span class="font-mono text-slate-400" x-text="marcaVoz(segmento.inicio_ms)"></span>
+                <strong x-text="segmento.nombre"></strong>
+                <p class="text-slate-300" x-text="segmento.texto"></p>
+              </div>
+            </template>
+            <template x-for="aporte in (registroCierre?.aportes || [])" :key="aporte.id">
+              <div class="break-words">
+                <span class="text-slate-400">Aporte escrito</span>
+                <strong x-text="aporte.titulo"></strong>
+                <p class="text-slate-300" x-text="aporte.texto"></p>
+              </div>
+            </template>
+          </div>
+        </details>
+
+        <div x-show="estadoActa === 'borrador' && esAnfitrion()" class="print:hidden mb-4">
+          <p class="text-sm text-slate-300 mb-3" x-text="fuenteActa === 'gemini'
+            ? 'Borrador de Gemini. Contrasta las decisiones y los pendientes con el registro.'
+            : 'Borrador a partir del registro. Revisa las intervenciones y completa los acuerdos.'"></p>
+          <label for="editar-acta" class="block mb-1.5 text-sm font-bold">Editar borrador</label>
+          <textarea id="editar-acta" x-model="borradorActa" rows="10" maxlength="500000"
+                    :disabled="!!operacionActa"
+                    class="w-full rounded-lg p-3 bg-slate-950 text-slate-100 border border-slate-700"></textarea>
         </div>
 
-        <div x-show="fuenteMinuta">
-          <p class="text-sm text-slate-300 mb-3" x-text="fuenteMinuta === 'gemini'
-            ? 'Borrador de Gemini. Revisa el contenido antes de compartirlo.'
-            : 'Registro de agenda y aportes. Revisa el contenido y añade los acuerdos que falten.'"></p>
-          <div class="acta-contenido p-4 rounded-xl bg-slate-900/60 border border-slate-800 mb-5"
-               x-html="minutaHtml()"></div>
+        <div x-show="estadoActa === 'publicada' || (estadoActa === 'borrador' && esAnfitrion())" class="mb-4">
+          <h3 class="text-sm font-bold mb-2" x-text="estadoActa === 'borrador' ? 'Vista previa' : 'Acta publicada'"></h3>
+          <div class="acta-contenido p-4 rounded-xl bg-slate-900/60 border border-slate-800 mb-4"
+               x-html="actaHtml()"></div>
+        </div>
+
+        <div x-show="estadoActa === 'borrador' && esAnfitrion()" class="print:hidden flex flex-wrap gap-2 mb-4">
+          <button type="button" class="boton boton-secundario" @click="guardarBorradorActa()"
+                  :disabled="!!operacionActa || !borradorActa.trim() || borradorActa === minutaGuardada">Guardar borrador</button>
+          <button type="button" class="boton boton-primario" @click="publicarActa()"
+                  :disabled="!!operacionActa || !borradorActa.trim()">Publicar acta revisada</button>
         </div>
 
         <div class="acta-acciones flex flex-wrap gap-2.5">
-          <button type="button" x-show="fuenteMinuta" class="boton boton-primario" @click="copiarMinuta()">Copiar acta</button>
-          <button type="button" x-show="fuenteMinuta" class="boton boton-secundario" @click="window.print()">Imprimir o guardar PDF</button>
+          <button type="button" x-show="estadoActa !== 'publicada'" :disabled="!!operacionActa"
+                  class="boton boton-secundario" @click="cargarActa()">Actualizar acta</button>
+          <button type="button" x-show="estadoActa === 'publicada'" class="boton boton-secundario" @click="copiarActa()">Copiar acta</button>
+          <button type="button" x-show="estadoActa === 'publicada'"
+                  class="boton boton-secundario" @click="window.print()">Imprimir o guardar PDF</button>
           <button type="button" class="boton boton-secundario" @click="navegarA('salas')">Volver a salas</button>
+        </div>
+      </div>
+
+      <div x-show="salaActual?.cerrada" class="print:hidden tarjeta-vidrio rounded-2xl p-6 sm:p-7 mt-4">
+        <h3 class="text-lg font-bold mb-2">Tu devolución privada</h3>
+        <p class="text-sm text-slate-300 mb-3">Consulta una devolución basada en tus intervenciones registradas. Solo está disponible en tu cuenta.</p>
+        <p role="status" class="text-sm text-sky-300 mb-3"
+           x-show="cargandoDevolucion || estadoDevolucion === 'generando'"
+           x-text="cargandoDevolucion ? 'Preparando tu devolución…' : 'Tu devolución se está preparando. Vuelve a consultarla.'"></p>
+        <p role="alert" x-show="errorDevolucion" class="mb-3 text-red-300" x-text="errorDevolucion"></p>
+        <button type="button" class="boton boton-secundario" x-show="estadoDevolucion !== 'lista'"
+                :disabled="cargandoDevolucion" @click="cargarDevolucion()"
+                x-text="estadoDevolucion === 'generando' || errorDevolucion ? 'Consultar devolución' : 'Ver mi devolución'"></button>
+        <div x-show="estadoDevolucion === 'lista'">
+          <p class="text-sm text-slate-300 mb-2" x-text="fuenteDevolucion === 'gemini'
+            ? 'Elaborada con Gemini a partir de tus intervenciones.' : 'Vista de tus intervenciones registradas.'"></p>
+          <div class="acta-contenido p-4 rounded-xl bg-slate-900/60 border border-slate-800"
+               x-html="devolucionHtml()"></div>
         </div>
       </div>
     </section>

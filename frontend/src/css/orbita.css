@@ -932,16 +932,23 @@ summary.boton::-webkit-details-marker {
 /* En pantallas angostas los controles de la llamada muestran solo el ícono;
    el texto queda disponible para lectores de pantalla */
 @media (max-width: 640px) {
-  /* Si no cabe en una fila, «Concluir reunión» pasa a una segunda línea */
   .controles-reunion {
-    flex-wrap: wrap;
-    gap: .15rem;
+    width: 100%;
+    gap: .25rem;
     padding: .35rem;
     border-radius: 1.5rem;
   }
 
-  .control-llamada {
-    padding: .25rem;
+  .controles-reunion > button {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: .125rem;
+    justify-content: center;
+  }
+
+  .controles-separador {
+    display: none;
   }
 
   .control-llamada-texto {
@@ -961,8 +968,7 @@ summary.boton::-webkit-details-marker {
 
 /* Pantallas muy angostas (320 px): la marca deja espacio al menú de usuario */
 @media (max-width: 380px) {
-  .marca-version,
-  .controles-separador {
+  .marca-version {
     display: none;
   }
 

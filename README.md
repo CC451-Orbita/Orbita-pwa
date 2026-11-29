@@ -1,33 +1,36 @@
 # Órbita
 
-Aplicación web de CC451 (Interacción Humano Computador, UNI) para preparar y compartir aportes en reuniones. El servidor FastAPI sirve la interfaz, sincroniza las salas por WebSocket y usa SQLite para las cuentas, la planificación y las notas. La agenda, el tema activo, el chat y los aportes se conservan al reiniciar. La presencia y las manos levantadas se actualizan mientras dura cada conexión.
+Aplicación web de CC451 (Interacción Humano Computador, UNI) para participar en reuniones y revisar lo conversado. FastAPI sirve la interfaz, sincroniza las salas por WebSocket y usa SQLite (`orbita.db`) para conservar la agenda, el chat, los aportes, la transcripción y los resultados del cierre. La presencia y las manos levantadas se mantienen mientras dura cada conexión.
 
 ## Ejecutar en local
 
-Desde la raíz del repositorio, con Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.12:
+Desde la raíz del repositorio, con Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.12, instala las dependencias y prepara la configuración.
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 (cd frontend && npm ci && npm run build)
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+test -f .env || cp .env.example .env
 ```
 
-Abre <http://127.0.0.1:8000>. La interfaz se compila con Vite en `frontend/dist/`; para desarrollarla con recarga instantánea, consulta `AGENTS.md`. El primer arranque crea `orbita.db`. Para usar Gemini, configura `GEMINI_API_KEY` y, si hace falta, `GEMINI_MODEL`. Usa variables de entorno o copia `.env.example` a `.env` y añade `--env-file .env` al comando de Uvicorn.
+Edita `.env` y configura `GEMINI_API_KEY` para probar la transcripción. `GEMINI_MODEL` selecciona el modelo de texto y `GEMINI_AUDIO_MODEL` permite usar otro modelo compatible con audio. Si dejas este último vacío, se usa `GEMINI_MODEL`.
 
-## Flujo y límites
+```bash
+.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
+```
 
-1. Crea una cuenta, abre una sala, define la agenda y comparte su código. Los participantes deben conectarse al mismo servidor.
-2. Prepara tu intervención, escribe o dicta texto en un navegador compatible y comparte tus aportes. El chat, la mano levantada, las invitaciones y los aportes se actualizan en la sala por WebSocket.
-3. El sistema solar calcula porcentajes con los segundos declarados por cada aporte. La interfaz asigna 8 s al publicar un aporte formal. El dictado llena campos de texto y la aplicación carece de identificación automática de hablantes.
-4. El asistente prepara borradores de aportes y actas con Gemini. Para el acta, si Gemini falla o no está configurado, se muestra la agenda y los aportes registrados con su fuente visible. Revisa el borrador y completa los acuerdos antes de compartirlo.
+Abre <http://127.0.0.1:8000>. El primer arranque crea `orbita.db`. FastAPI sirve la compilación de `frontend/dist/`. Para trabajar con recarga instantánea, consulta `AGENTS.md`.
 
-La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas. Las cuentas existentes pueden volver a iniciar sesión con sus credenciales.
+## Probar una reunión
 
-### Instalar Órbita
+1. Crea una sala con una cuenta, comparte el código y entra con otra cuenta desde un segundo dispositivo o perfil de navegador.
+2. En la reunión, cada participante puede autorizar la transcripción de su propio micrófono y activarlo. Los subtítulos aparecen por fragmentos conforme responde Gemini. El nombre corresponde a la cuenta que envía la pista. En una reunión presencial con un micrófono compartido, esa atribución corresponde a la cuenta del micrófono.
+3. El chat, la mano levantada, los subtítulos y los aportes se sincronizan en la sala. **Publicar aporte** sigue permitiendo contribuir por escrito. El dictado de los campos de texto funciona de forma independiente. En **Agente**, cada pregunta toma hasta los 24 subtítulos procesados más recientes de la sala. Cuando hay subtítulos, el sistema solar usa la duración aproximada de los fragmentos de voz procesados.
+4. El anfitrión puede cerrar la reunión y revisar un solo borrador de acta antes de publicarlo. Cada participante puede solicitar su devolución privada basada en sus propias intervenciones y aportes. Si Gemini falla, la interfaz identifica el material de respaldo como registro.
 
-Abre la compilación de producción por HTTPS o desde `localhost` y usa la opción de instalación del navegador. Tras una primera visita con conexión, puedes volver a abrir la interfaz sin red. Las salas requieren conexión al servidor.
+Para transcribir, Órbita envía a Gemini fragmentos del micrófono que cada persona autorizó. La app conserva el texto y la autoría en SQLite. Retirar el permiso detiene los envíos futuros. Antes de cerrar, espera a que aparezcan los últimos subtítulos que quieras incluir en el acta.
+
+La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas.
 
 ### Audio y video
 
@@ -35,14 +38,14 @@ Los botones de micrófono y cámara activan cada dispositivo por separado. La ll
 
 En redes distintas puede hacer falta un servidor TURN. Configura `ORBITA_TURN_URLS` (URLs separadas por comas) y `ORBITA_TURN_SECRET` en el servidor para emitir credenciales temporales compatibles con coturn. El navegador consulta `/api/rtc/ice` con su sesión. Para configurar STUN, define `VITE_WEBRTC_STUN_URLS` en el entorno al compilar o en `frontend/.env.local`.
 
-#### Probar por HTTPS desde un teléfono
+### Probar por HTTPS desde un teléfono
 
-Con la interfaz compilada y `cloudflared` instalado, inicia una instancia de prueba desde la raíz del repositorio.
+Un túnel temporal con `cloudflared` permite probar rápido desde un teléfono. Con la interfaz compilada y `.env` configurado, inicia una instancia con una base de prueba desde la raíz del repositorio.
 
 ```bash
 ORBITA_DB_PATH="$(mktemp /tmp/orbita-https-XXXXXXXX.db)" \
   .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001 \
-  --proxy-headers --forwarded-allow-ips 127.0.0.1
+  --env-file .env --proxy-headers --forwarded-allow-ips 127.0.0.1
 ```
 
 En otra terminal, abre un [túnel temporal de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
@@ -51,7 +54,13 @@ En otra terminal, abre un [túnel temporal de Cloudflare](https://developers.clo
 cloudflared tunnel --url http://127.0.0.1:8001
 ```
 
-Abre la URL `https://…trycloudflare.com` en ambos dispositivos, inicia sesión con dos cuentas de prueba y comparte el código de la sala. La URL da acceso a la instancia de prueba desde Internet mientras el túnel esté activo. Ciérralo con Ctrl+C al terminar.
+Abre la URL `https://…trycloudflare.com` que imprime el comando en ambos dispositivos. Usa cuentas y contenido de prueba. La URL da acceso a la instancia desde Internet mientras el túnel esté activo. Ciérralo con Ctrl+C al terminar.
+
+También puedes servir Uvicorn con `--ssl-certfile` y `--ssl-keyfile` o usar el proxy o túnel HTTPS de tu preferencia. El certificado debe ser de confianza para ambos dispositivos. Si usas un proxy, sirve la interfaz, la API y el WebSocket bajo un mismo origen y conserva el host y el protocolo externos. Limita `--forwarded-allow-ips` a tu proxy.
+
+### Instalar Órbita
+
+Abre la compilación de producción por HTTPS o desde `localhost` y usa la opción de instalación del navegador. Tras una primera visita con conexión, puedes volver a abrir la interfaz sin red. Las salas requieren conexión al servidor.
 
 ## Pruebas
 

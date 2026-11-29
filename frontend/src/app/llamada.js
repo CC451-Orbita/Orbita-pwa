@@ -275,6 +275,7 @@ class LlamadaSala {
       if (tipo === "video") this.vistaPrevia.addTrack(pista);
       this.app[campoActivo] = true;
       this.reemplazarPista(tipo, pista);
+      if (tipo === "audio") this.app.actualizarPistaVoz(pista);
       pista.addEventListener("ended", () => {
         if (llamada !== this || this.pistas[tipo] !== pista) return;
         this.apagarPista(tipo, campoActivo);
@@ -289,6 +290,7 @@ class LlamadaSala {
 
   apagarPista(tipo, campoActivo) {
     const pista = this.pistas[tipo];
+    if (tipo === "audio") this.app.actualizarPistaVoz(null, true);
     pista.stop();
     if (tipo === "video") this.vistaPrevia.removeTrack(pista);
     this.pistas[tipo] = null;
@@ -331,6 +333,7 @@ export default {
   terminarLlamada() {
     const anterior = llamada;
     llamada = null;
+    this.detenerVoz();
     anterior?.detener();
     Object.assign(this, estadoInicialLlamada(), { micActivo: false, camActiva: false });
   },
@@ -360,7 +363,12 @@ export default {
 
   alternarMic() {
     this.reproducirAudiosPendientes();
+    if (llamada && !this.micActivo) this.prepararCapturaVoz();
     return llamada?.alternarPista("audio");
+  },
+
+  pistaMicrofonoLocal() {
+    return llamada?.pistas.audio || null;
   },
 
   alternarCam() {

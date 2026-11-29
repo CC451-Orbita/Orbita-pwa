@@ -3,6 +3,8 @@
  */
 import { orbitaApi } from "../api.js";
 
+let solicitudAgente = 0;
+
 export default {
   // -------------------------------------------------------------
   // CHAT GRUPAL VS. AGENTE DE IA
@@ -29,7 +31,10 @@ export default {
   },
 
   async enviarMensajeAgente() {
-    if (!this.mensajeAgenteInput.trim() || !this.salaActual) return;
+    if (!this.mensajeAgenteInput.trim() || !this.salaActual || this.cargandoAgente) return;
+    const actual = ++solicitudAgente;
+    const codigo = this.salaActual.codigo;
+    const historial = this.historialChatAgente.slice(-4);
     const consulta = this.mensajeAgenteInput.trim();
     this.mensajeAgenteInput = "";
 
@@ -37,24 +42,26 @@ export default {
     this.cargandoAgente = true;
 
     try {
-      const tema = this.salaActual?.tema_activo?.titulo || "Tema general";
-      const agenda = this.obtenerTemasAgendaTextos();
-      const aportes = this.obtenerAportesPreviosTextos();
-
-      const res = await orbitaApi.chatConAgente(tema, agenda, aportes, consulta, this.historialChatAgente);
-      this.historialChatAgente.push({ rol: "agent", contenido: res.respuesta });
+      const res = await orbitaApi.chatConAgente(codigo, consulta, historial);
+      if (actual === solicitudAgente) this.historialChatAgente.push({ rol: "agent", contenido: res.respuesta });
     } catch (err) {
-      this.historialChatAgente.push({
-        rol: "agent",
-        contenido: "Recuerda que puedes presionar 'Generar formato de aporte' para estructurar tu propuesta."
-      });
+      if (actual === solicitudAgente) this.mostrarAviso(err.message, "error");
     } finally {
-      this.cargandoAgente = false;
-      this.$nextTick(() => {
-        const el = document.getElementById("contenedor-chat-agente");
-        if (el) el.scrollTop = el.scrollHeight;
-      });
+      if (actual === solicitudAgente) {
+        this.cargandoAgente = false;
+        this.$nextTick(() => {
+          const el = document.getElementById("contenedor-chat-agente");
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
     }
+  },
+
+  restablecerChatAgente() {
+    solicitudAgente++;
+    this.historialChatAgente = [];
+    this.mensajeAgenteInput = "";
+    this.cargandoAgente = false;
   },
 
   mostrarPanelReunion(panel) {

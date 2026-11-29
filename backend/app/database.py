@@ -70,6 +70,18 @@ def inicializar_bd():
                 UNIQUE(user_id, codigo_sala)
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS resultados_reunion (
+                codigo TEXT NOT NULL REFERENCES reuniones(codigo),
+                destinatario TEXT NOT NULL,
+                contenido TEXT,
+                fuente TEXT,
+                publicado INTEGER NOT NULL DEFAULT 0,
+                encargo TEXT,
+                iniciado_en REAL,
+                PRIMARY KEY (codigo, destinatario)
+            )
+        """)
         conn.commit()
 
 

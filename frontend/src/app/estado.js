@@ -96,12 +96,6 @@ export default () => ({
   // Modales
   mostrarModalAccesibilidad: false,
 
-  // Minuta ejecutiva
-  minutaGeneradaMarkdown: "",
-  errorMinuta: "",
-  fuenteMinuta: null,
-  cargandoMinuta: false,
-
   // Accesibilidad
   altoContraste: false,
   bajaEstimulacion: false,

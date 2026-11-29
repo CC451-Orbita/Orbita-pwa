@@ -5,6 +5,8 @@ y chat con agente para generar y revisar formato estructurado de aporte.
 """
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -183,11 +185,121 @@ def test_minuta_usa_el_registro_de_la_sala(client, monkeypatch):
     assert client.post(
         f"/api/salas/{codigo}/aportes", json={"texto": "Propuesta de prueba para el jueves."},
     ).status_code == 200
-    respuesta = client.post(f"/api/salas/{codigo}/minuta")
+    assert client.post(f"/api/salas/{codigo}/cerrar").status_code == 200
+    respuesta = client.post(f"/api/salas/{codigo}/acta/generar")
     assert respuesta.status_code == 200
     assert respuesta.json()["fuente"] == "registro"
     assert "Propuesta de prueba para el jueves." in respuesta.json()["minuta"]
     assert "Decisiones acordadas" not in respuesta.json()["minuta"]
+
+
+def test_cierre_congela_la_sala_y_separa_acta_de_devolucion(client, monkeypatch):
+    from backend.app.llm_service import llm_service
+    from backend.app.room_manager import room_manager
+    from backend.app.voz_modelos import SegmentoVoz
+
+    llamadas_gemini = []
+
+    def usar_registro(prompt, _config):
+        llamadas_gemini.append(prompt)
+        return None
+
+    monkeypatch.setattr(llm_service, "_invocar_gemini_robusto", usar_registro)
+    anfitrion = registrar(client, "Anfitrión de prueba")
+    codigo = client.post("/api/salas", json={"nombre": "Prueba de cierre", "agenda": ["Temario"]}).json()["codigo"]
+    api = f"/api/salas/{codigo}"
+    ws = f"/ws/sala/{codigo}"
+    assert client.post(f"{api}/unirse").status_code == 200
+    assert client.post(f"{api}/aportes", json={"texto": "Propuesta escrita del anfitrión"}).status_code == 200
+    assert client.post(f"{api}/acta/generar").status_code == 409
+
+    with TestClient(app) as invitado:
+        perfil = registrar(invitado, "Invitado de prueba")
+        assert invitado.post(f"{api}/unirse").status_code == 200
+        assert invitado.post(f"{api}/chat", json={"texto": "Mensaje libre excluido del acta"}).status_code == 200
+        with room_manager._editar_sala(codigo) as (sala, _):
+            sala.voz_consentimientos[perfil["id"]] = "clave de revalidación"
+            sala.voz_segmentos.append(SegmentoVoz(
+                id="segmento-1", autor_id=perfil["id"], nombre=perfil["nombre"],
+                texto="Propuesta oral de la persona invitada", inicio_ms=9000, fin_ms=12000,
+                timestamp=sala.creado_en + 9,
+            ))
+        assert "voz_consentimientos" not in invitado.get(api).json()
+        assert invitado.post(f"{api}/cerrar").status_code == 403
+        assert invitado.post(f"{api}/devolucion").status_code == 409
+        agenda = client.post(f"{api}/siguiente-tema").json()
+        assert agenda["agenda"][0]["completado"] and not agenda["cerrada"]
+
+        with client.websocket_connect(ws, headers={"Cookie": f"orbita_sesion={invitado.cookies['orbita_sesion']}"}) as conexion:
+            assert "voz_consentimientos" not in recibir_evento(conexion, "sala_actualizada")
+            assert client.post(f"{api}/cerrar").json() == {"cerrada": True}
+            assert recibir_evento(conexion, "reunion_cerrada") == {"codigo": codigo}
+            assert client.post(f"{api}/cerrar").json() == {"cerrada": True}
+            assert invitado.post(f"{api}/chat", json={"texto": "Después del cierre"}).status_code == 409
+            assert invitado.post(f"{api}/aportes", json={"texto": "Después del cierre"}).status_code == 409
+            assert client.post(f"{api}/agenda", json={"titulo": "Después del cierre"}).status_code == 409
+            assert invitado.post(f"{api}/acta/generar").status_code == 403
+
+            borrador = client.post(f"{api}/acta/generar").json()
+            assert borrador["estado"] == "borrador"
+            assert "Propuesta escrita del anfitrión" in borrador["minuta"]
+            assert "Propuesta oral de la persona invitada" in borrador["minuta"]
+            assert "Mensaje libre excluido" not in borrador["minuta"]
+            assert client.post(f"{api}/acta/generar").json() == borrador
+            assert len(llamadas_gemini) == 1
+            assert invitado.get(f"{api}/acta").json() == {"estado": "pendiente", "minuta": None, "fuente": None}
+
+            personal = invitado.post(f"{api}/devolucion", params={"usuario_id": anfitrion["id"]}).json()
+            assert personal["estado"] == "lista"
+            assert "00:09" in personal["devolucion"]
+            assert "Propuesta oral de la persona invitada" in personal["devolucion"]
+            assert "Propuesta escrita del anfitrión" not in personal["devolucion"]
+            assert invitado.post(f"{api}/devolucion").json() == personal
+            assert "Propuesta oral" not in client.post(f"{api}/devolucion").json()["devolucion"]
+
+            revision = {"minuta": "## Acuerdo revisado de prueba"}
+            assert client.put(f"{api}/acta", json=revision).json()["minuta"] == revision["minuta"]
+            assert invitado.post(f"{api}/acta/publicar", json=revision).status_code == 403
+            assert client.post(f"{api}/acta/publicar", json=revision).json()["estado"] == "publicada"
+            assert recibir_evento(conexion, "acta_publicada") == {"codigo": codigo}
+            assert client.post(f"{api}/acta/publicar", json=revision).status_code == 200
+            assert invitado.get(f"{api}/acta").json()["minuta"] == revision["minuta"]
+            assert invitado.post(f"{api}/unirse").status_code == 200
+
+    with TestClient(app) as ajeno:
+        registrar(ajeno, "Usuario ajeno de prueba")
+        assert ajeno.post(f"{api}/unirse").status_code == 409
+        assert ajeno.get(f"{api}/acta").status_code == 403
+
+
+def test_generacion_simultanea_reserva_un_solo_borrador(monkeypatch):
+    from backend.app.cierre import generar_acta
+    from backend.app.llm_service import llm_service
+    from backend.app.room_manager import room_manager
+
+    sala = room_manager.crear_sala("Prueba concurrente", ["Temario"])
+    room_manager.cerrar_sala(sala.codigo)
+    sala = room_manager.obtener_sala(sala.codigo)
+    inicio = Event()
+    fin = Event()
+
+    def borrador(**_kwargs):
+        inicio.set()
+        assert fin.wait(timeout=5)
+        return "## Resumen de prueba", "gemini"
+
+    monkeypatch.setattr(llm_service, "generar_minuta_reunion", borrador)
+    with ThreadPoolExecutor(max_workers=1) as ejecutor:
+        primera_solicitud = ejecutor.submit(generar_acta, sala)
+        try:
+            assert inicio.wait(timeout=5)
+            assert generar_acta(sala) == {"estado": "generando", "minuta": None, "fuente": None}
+        finally:
+            fin.set()
+        acta = primera_solicitud.result(timeout=5)
+
+    assert acta["estado"] == "borrador"
+    assert generar_acta(sala) == acta
 
 
 def recibir_evento(ws, tipo):

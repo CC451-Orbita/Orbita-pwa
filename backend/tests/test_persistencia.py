@@ -58,8 +58,13 @@ def test_recupera_reunion_historial_y_notas(base_temporal):
     assert reunion_guardada["agenda"] == ["Temario", "Acuerdos"]
 
     gestor_nuevo.siguiente_tema(codigo)
+    agenda_completada = RoomManager().obtener_sala(codigo)
+    assert not agenda_completada.cerrada
+    assert agenda_completada.agenda[-1].completado
+    gestor_nuevo.cerrar_sala(codigo)
     cerrada = RoomManager().obtener_sala(codigo)
     assert cerrada.cerrada
+    assert cerrada.cerrada_en
     assert cerrada.agenda[-1].completado
 
 

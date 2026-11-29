@@ -28,6 +28,10 @@ R_MIN = 64.0
 R_MAX = 224.0
 
 
+class SalaCerrada(Exception):
+    """Una acción intenta modificar el registro final de una sala."""
+
+
 def _crear_agenda(titulos: List[str]) -> List[AgendaItem]:
     return [
         AgendaItem(id=f"tema-{i + 1}", titulo=titulo.strip(), orden=i)
@@ -143,6 +147,8 @@ class RoomManager:
         with self._editar_sala(codigo) as (sala, _):
             if not sala:
                 return None
+            if sala.cerrada:
+                raise SalaCerrada
             nuevo_id = f"tema-{len(sala.agenda) + 1}"
             nuevo_item = AgendaItem(id=nuevo_id, titulo=titulo.strip(), orden=len(sala.agenda))
             sala.agenda.append(nuevo_item)
@@ -154,6 +160,11 @@ class RoomManager:
                 return None
 
             es_anfitrion = user.id == sala.anfitrion_id
+            if sala.cerrada:
+                if user.id not in sala.participantes and not es_anfitrion:
+                    raise SalaCerrada
+                return sala
+
             if user.id not in sala.participantes:
                 sala.participantes[user.id] = ParticipantState(
                     id=user.id,
@@ -172,20 +183,25 @@ class RoomManager:
             return sala
 
     def recalcular_orbitas(self, sala: RoomState):
+        if sala.cerrada:
+            return
         activos = [p for p in sala.participantes.values() if p.conectado]
         n = len(activos)
         if n == 0:
             sala.indice_equilibrio = 100
             return
 
-        total_segundos = sum(p.segundos_habla for p in activos) or 1.0
+        segundos = {
+            p.id: p.segundos_voz if sala.voz_segmentos else p.segundos_habla for p in activos
+        }
+        total_segundos = sum(segundos.values())
         ideal_share = 1.0 / n
 
         desviaciones = []
         for p in sala.participantes.values():
             if not p.conectado:
                 continue
-            p.share = p.segundos_habla / total_segundos
+            p.share = segundos[p.id] / total_segundos if total_segundos else ideal_share
             share_seguro = max(p.share, 0.01)
 
             radio = R_EQ * math.sqrt(ideal_share / share_seguro)
@@ -214,6 +230,8 @@ class RoomManager:
         with self._editar_sala(codigo) as (sala, _):
             if not sala:
                 return {}
+            if sala.cerrada:
+                raise SalaCerrada
 
             ahora = time.time()
             nombre_hablante = "Aporte anónimo" if anonimo else "Participante"
@@ -246,6 +264,8 @@ class RoomManager:
         with self._editar_sala(codigo) as (sala, _):
             if not sala:
                 return {}
+            if sala.cerrada:
+                raise SalaCerrada
             participante = sala.participantes.get(user_id)
             mensaje = {
                 "id": f"msg-{uuid4().hex}",
@@ -262,14 +282,23 @@ class RoomManager:
         with self._editar_sala(codigo) as (sala, _):
             if not sala:
                 return None
+            if sala.cerrada:
+                raise SalaCerrada
             if sala.tema_activo:
                 sala.tema_activo.completado = True
             if sala.tema_idx < len(sala.agenda) - 1:
                 sala.tema_idx += 1
                 sala.tema_activo = sala.agenda[sala.tema_idx]
-            else:
-                sala.cerrada = True
             return sala.tema_activo
+
+    def cerrar_sala(self, codigo: str) -> bool:
+        with self._editar_sala(codigo) as (sala, _):
+            if not sala or sala.cerrada:
+                return False
+            self.recalcular_orbitas(sala)
+            sala.cerrada = True
+            sala.cerrada_en = time.time()
+            return True
 
     def alternar_mano(self, codigo: str, user_id: str) -> Optional[bool]:
         codigo = codigo.upper()

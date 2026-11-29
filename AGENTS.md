@@ -41,10 +41,13 @@ Requisitos: Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.1
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 (cd frontend && npm ci && npm run build)
+test -f .env || cp .env.example .env
 .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
 
 La aplicación queda en <http://127.0.0.1:8000>: FastAPI sirve la compilación de `frontend/dist/`. Si falta, la portada indica cómo compilarla. `.claude/launch.json` arranca el mismo servidor para la vista previa de Claude Code.
+
+Configura `GEMINI_API_KEY` en `.env` para transcribir voces. Para una prueba en un teléfono, consulta la sección HTTPS de `README.md`. Incluye un túnel temporal con `cloudflared` y alternativas con certificado propio o proxy.
 
 **Al editar el frontend**, hay dos opciones:
 

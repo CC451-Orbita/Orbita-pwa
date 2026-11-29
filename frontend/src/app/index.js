@@ -15,8 +15,11 @@ import salas from "./salas.js";
 import aportes from "./aportes.js";
 import reunion from "./reunion.js";
 import llamada, { estadoInicialLlamada } from "./llamada.js";
+import transcripcion, { estadoInicialTranscripcion } from "./transcripcion.js";
+import cierre, { estadoInicialCierre } from "./cierre.js";
 import accesibilidad from "./accesibilidad.js";
 
 export function orbitaApp() {
-  return Object.assign(estado(), estadoInicialLlamada(), base, avisos, dictado, acceso, reuniones, salas, aportes, reunion, accesibilidad, llamada);
+  return Object.assign(estado(), estadoInicialLlamada(), estadoInicialTranscripcion(), estadoInicialCierre(),
+    base, avisos, dictado, acceso, reuniones, salas, aportes, reunion, accesibilidad, llamada, transcripcion, cierre);
 }

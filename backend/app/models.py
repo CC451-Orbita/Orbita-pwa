@@ -6,6 +6,8 @@ from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 import time
 
+from .voz_modelos import SegmentoVoz
+
 
 class UserRegister(BaseModel):
     username: str = Field(..., min_length=3, max_length=30)
@@ -92,6 +94,11 @@ class AgentChatRequest(BaseModel):
     historial: List[Dict[str, str]] = Field(default_factory=list)
 
 
+class AgentRoomRequest(BaseModel):
+    mensaje_usuario: str = Field(min_length=1, max_length=2000)
+    historial: List[Dict[str, str]] = Field(default_factory=list, max_length=4)
+
+
 class GenerateContributionFormatRequest(BaseModel):
     tema_actual: str
     agenda: List[str] = Field(default_factory=list)
@@ -116,6 +123,7 @@ class ParticipantState(BaseModel):
     canal_preferido: str
     es_anfitrion: bool = False
     segundos_habla: float = 0.0
+    segundos_voz: float = 0.0
     aportes_conteo: int = 0
     mano_levantada: bool = False
     mic_activo: bool = False
@@ -139,6 +147,10 @@ class RoomState(BaseModel):
     participantes: Dict[str, ParticipantState] = Field(default_factory=dict)
     chat_grupal: List[Dict[str, Any]] = Field(default_factory=list)
     transcripcion: List[Dict[str, Any]] = Field(default_factory=list)
+    voz_segmentos: list[SegmentoVoz] = Field(default_factory=list)
+    voz_consentimientos: dict[str, str] = Field(default_factory=dict)
+    voz_inicio: float | None = None
     indice_equilibrio: int = 100
     creado_en: float = Field(default_factory=time.time)
     cerrada: bool = False
+    cerrada_en: float | None = None

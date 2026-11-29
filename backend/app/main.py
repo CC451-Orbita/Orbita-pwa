@@ -10,12 +10,12 @@ import time
 from typing import Annotated, List, Dict, Any
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from .config import settings
 from .models import (
     UserRegister, UserLogin, UserProfile, RoomCreate, RoomState,
-    ContributionCreate, ChatMessageCreate, AgentChatRequest, AgendaAddRequest,
+    ContributionCreate, ChatMessageCreate, AgentChatRequest, AgentRoomRequest, AgendaAddRequest,
     SaveMeetingLinkRequest, SpeechPlanRequest, SpeechAssistRequest, InviteParticipantRequest,
     GenerateContributionFormatRequest, ReviewContributionFormatRequest
 )
@@ -23,9 +23,11 @@ from .database import (
     registrar_usuario_bd, autenticar_usuario_bd,
     guardar_enlace_o_asistencia_bd, listar_reuniones_usuario_bd, guardar_speech_reunion_bd
 )
-from .room_manager import room_manager
+from .room_manager import SalaCerrada, room_manager
 from .llm_service import llm_service
 from .llamada import llamadas, servidores_turn
+from .cierre import RevisionActa, generar_acta, obtener_devolucion, revisar_acta, ver_acta
+from .transcripcion import router as router_transcripcion
 from .sesion import (
     COOKIE_SESION, buscar_sesion, huella_token, iniciar_sesion, revocar_sesion,
     usuario_autenticado, validar_origen,
@@ -39,6 +41,11 @@ app = FastAPI(
 
 UsuarioActual = Annotated[UserProfile, Depends(usuario_autenticado)]
 conexiones: dict[WebSocket, tuple[str, str, str]] = {}
+
+
+@app.exception_handler(SalaCerrada)
+async def responder_sala_cerrada(_solicitud: Request, _error: SalaCerrada):
+    return JSONResponse({"detail": "La reunión ya está cerrada."}, status_code=409)
 
 
 def comprobar_cuenta(user_id: str, usuario: UserProfile):
@@ -139,7 +146,7 @@ def guardar_speech_planificado(user_id: str, codigo: str, datos: SpeechPlanReque
 # -------------------------------------------------------------
 # RUTAS DE SALAS Y AGENDA
 # -------------------------------------------------------------
-@app.post("/api/salas", response_model=RoomState)
+@app.post("/api/salas", response_model=RoomState, response_model_exclude={"voz_consentimientos"})
 def crear_sala(datos: RoomCreate, usuario: UsuarioActual):
     return room_manager.crear_sala(
         nombre=datos.nombre,
@@ -168,7 +175,7 @@ def listar_salas(usuario: UsuarioActual):
     ]
 
 
-@app.get("/api/salas/{codigo}", response_model=RoomState)
+@app.get("/api/salas/{codigo}", response_model=RoomState, response_model_exclude={"voz_consentimientos"})
 def obtener_sala(codigo: str, usuario: UsuarioActual):
     return sala_autorizada(codigo, usuario)
 
@@ -186,7 +193,7 @@ async def agregar_tema_agenda(codigo: str, datos: AgendaAddRequest, usuario: Usu
     return {"status": "ok", "tema": nuevo_tema}
 
 
-@app.post("/api/salas/{codigo}/unirse", response_model=RoomState)
+@app.post("/api/salas/{codigo}/unirse", response_model=RoomState, response_model_exclude={"voz_consentimientos"})
 async def unirse_a_sala(codigo: str, usuario: UsuarioActual):
     sala = room_manager.unirse_a_sala(codigo, usuario)
     if not sala:
@@ -201,6 +208,8 @@ async def unirse_a_sala(codigo: str, usuario: UsuarioActual):
 @app.post("/api/salas/{codigo}/invitar-participante")
 async def invitar_participante(codigo: str, datos: InviteParticipantRequest, usuario: UsuarioActual):
     sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    if sala.cerrada:
+        raise SalaCerrada
     participante = sala.participantes.get(datos.participante_id)
     if not participante:
         raise HTTPException(status_code=404, detail="Participante no encontrado.")
@@ -259,11 +268,13 @@ async def avanzar_siguiente_tema(codigo: str, usuario: UsuarioActual):
 
     nuevo_tema = room_manager.siguiente_tema(codigo)
     sala = room_manager.obtener_sala(codigo)
-    await room_manager.emitir_evento(codigo, "cambio_tema", {
+    datos = {
         "tema_activo": nuevo_tema.model_dump() if nuevo_tema else None,
+        "agenda": [tema.model_dump() for tema in sala.agenda],
         "cerrada": sala.cerrada
-    })
-    return {"status": "ok", "tema_activo": nuevo_tema, "cerrada": sala.cerrada}
+    }
+    await room_manager.emitir_evento(codigo, "cambio_tema", datos)
+    return {"status": "ok", **datos}
 
 
 # -------------------------------------------------------------
@@ -277,6 +288,22 @@ def chat_simple_con_agente(datos: AgentChatRequest):
         aportes_previos=datos.aportes_previos,
         mensaje_usuario=datos.mensaje_usuario,
         historial=datos.historial
+    )
+    return {"status": "ok", "respuesta": respuesta}
+
+
+@app.post("/api/salas/{codigo}/agente")
+def consultar_agente_sala(codigo: str, datos: AgentRoomRequest, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario)
+    if sala.cerrada:
+        raise SalaCerrada()
+    respuesta = llm_service.chat_simple_agente(
+        tema_actual=sala.tema_activo.titulo if sala.tema_activo else "Tema general",
+        agenda=[tema.titulo for tema in sala.agenda],
+        aportes_previos=[f"{aporte['nombre']}: {aporte['texto']}" for aporte in sala.transcripcion[-5:]],
+        mensaje_usuario=datos.mensaje_usuario,
+        historial=datos.historial,
+        voz_segmentos=sorted(sala.voz_segmentos, key=lambda segmento: segmento.inicio_ms)[-24:],
     )
     return {"status": "ok", "respuesta": respuesta}
 
@@ -317,15 +344,58 @@ def asistir_speech_preparacion(datos: SpeechAssistRequest):
     return {"status": "ok", "asistencia": resultado}
 
 
-@app.post("/api/salas/{codigo}/minuta")
-def generar_minuta_reunion(codigo: str, usuario: UsuarioActual):
+@app.post("/api/salas/{codigo}/cerrar")
+async def cerrar_reunion(codigo: str, usuario: UsuarioActual):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    if room_manager.cerrar_sala(sala.codigo):
+        await room_manager.emitir_evento(sala.codigo, "reunion_cerrada", {"codigo": sala.codigo})
+    return {"cerrada": True}
+
+
+@app.get("/api/salas/{codigo}/acta")
+@app.post("/api/salas/{codigo}/minuta", include_in_schema=False)
+def consultar_acta(codigo: str, usuario: UsuarioActual, respuesta: Response):
     sala = sala_autorizada(codigo, usuario)
-    minuta, fuente = llm_service.generar_minuta_reunion(
-        nombre_sala=sala.nombre,
-        temas=[tema.titulo for tema in sala.agenda],
-        transcripcion=sala.transcripcion,
-    )
-    return {"status": "ok", "minuta": minuta, "fuente": fuente}
+    respuesta.headers["Cache-Control"] = "no-store"
+    return ver_acta(sala, anfitrion=usuario.id == sala.anfitrion_id)
+
+
+@app.post("/api/salas/{codigo}/acta/generar")
+def preparar_acta(codigo: str, usuario: UsuarioActual, respuesta: Response):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    resultado = generar_acta(sala)
+    respuesta.headers["Cache-Control"] = "no-store"
+    if resultado["estado"] == "generando":
+        respuesta.status_code = 202
+    return resultado
+
+
+@app.put("/api/salas/{codigo}/acta")
+def guardar_borrador_acta(codigo: str, datos: RevisionActa, usuario: UsuarioActual, respuesta: Response):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    respuesta.headers["Cache-Control"] = "no-store"
+    resultado, _ = revisar_acta(sala, datos.minuta, publicar=False)
+    return resultado
+
+
+@app.post("/api/salas/{codigo}/acta/publicar")
+async def publicar_acta(codigo: str, datos: RevisionActa, usuario: UsuarioActual, respuesta: Response):
+    sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    respuesta.headers["Cache-Control"] = "no-store"
+    resultado, primera_publicacion = revisar_acta(sala, datos.minuta, publicar=True)
+    if primera_publicacion:
+        await room_manager.emitir_evento(sala.codigo, "acta_publicada", {"codigo": sala.codigo})
+    return resultado
+
+
+@app.post("/api/salas/{codigo}/devolucion")
+def consultar_devolucion(codigo: str, usuario: UsuarioActual, respuesta: Response):
+    sala = sala_autorizada(codigo, usuario)
+    resultado = obtener_devolucion(sala, usuario.id)
+    respuesta.headers["Cache-Control"] = "no-store"
+    if resultado["estado"] == "generando":
+        respuesta.status_code = 202
+    return resultado
 
 
 # -------------------------------------------------------------
@@ -368,7 +438,10 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
     conexiones[websocket] = (codigo, usuario.id, huella_token(token))
     try:
         sala = room_manager.obtener_sala(codigo)
-        await websocket.send_json({"tipo": "sala_actualizada", "datos": sala.model_dump()})
+        await websocket.send_json({
+            "tipo": "sala_actualizada",
+            "datos": sala.model_dump(exclude={"voz_consentimientos"}),
+        })
         await room_manager.emitir_evento(codigo, "participante_ingreso", {
             "participante": sala.participantes[usuario.id].model_dump(),
             "indice_equilibrio": sala.indice_equilibrio,
@@ -410,6 +483,8 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
 # La interfaz se compila con Vite (cd frontend && npm install && npm run build)
 # y queda en frontend/dist. Se monta al final para que las rutas /api y /ws
 # definidas arriba tengan prioridad.
+app.include_router(router_transcripcion)
+
 dist_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend/dist"))
 if os.path.isdir(dist_dir):
     app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
