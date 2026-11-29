@@ -25,6 +25,12 @@ Abre <http://127.0.0.1:8000>. La interfaz se compila con Vite en `frontend/dist/
 
 La aplicación web actual carece de manifiesto y service worker. La API y el WebSocket usan una sesión con cookie HTTP-only. Comparte el código de la sala solo con las personas invitadas. Las cuentas existentes pueden volver a iniciar sesión con sus credenciales.
 
+### Audio y video
+
+Los botones de micrófono y cámara activan cada dispositivo por separado. La llamada usa WebRTC entre participantes y está pensada para salas pequeñas. Sirve la aplicación por HTTPS o usa `localhost` para probarla.
+
+En redes distintas puede hacer falta un servidor TURN. Configura `ORBITA_TURN_URLS` (URLs separadas por comas) y `ORBITA_TURN_SECRET` en el servidor para emitir credenciales temporales compatibles con coturn. El navegador consulta `/api/rtc/ice` con su sesión. Para configurar STUN, define `VITE_WEBRTC_STUN_URLS` en el entorno al compilar o en `frontend/.env.local`.
+
 ## Pruebas
 
 Desde una copia local de pruebas, instala `pytest` y `httpx` y ejecuta `python -m pytest backend/tests`. La suite escribe cuentas de prueba en `orbita.db` y utiliza respuestas de Gemini simuladas.

@@ -25,6 +25,7 @@ from .database import (
 )
 from .room_manager import room_manager
 from .llm_service import llm_service
+from .llamada import llamadas, servidores_turn
 from .sesion import (
     COOKIE_SESION, buscar_sesion, huella_token, iniciar_sesion, revocar_sesion,
     usuario_autenticado, validar_origen,
@@ -330,6 +331,12 @@ def generar_minuta_reunion(codigo: str, usuario: UsuarioActual):
 # -------------------------------------------------------------
 # WEBSOCKET MULTIUSUARIO EN TIEMPO REAL
 # -------------------------------------------------------------
+@app.get("/api/rtc/ice")
+def configuracion_ice(usuario: UsuarioActual, respuesta: Response):
+    respuesta.headers["Cache-Control"] = "no-store"
+    return {"iceServers": servidores_turn(usuario.id)}
+
+
 async def difundir_orbitas(codigo: str, sala: RoomState):
     await room_manager.emitir_evento(codigo, "actualizacion_orbita", {
         "participantes": [p.model_dump() for p in sala.participantes.values()],
@@ -372,7 +379,12 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
             if not buscar_sesion(token):
                 await websocket.close(code=1008)
                 break
-            if isinstance(datos, dict) and datos.get("tipo") == "alternar_mano":
+            if not isinstance(datos, dict) or not isinstance(datos.get("tipo"), str):
+                continue
+            tipo = datos["tipo"]
+            if tipo.startswith("rtc_"):
+                await llamadas.procesar(codigo, usuario.id, websocket, tipo, datos.get("datos"))
+            elif tipo == "alternar_mano":
                 mano = room_manager.alternar_mano(codigo, usuario.id)
                 if mano is not None:
                     await room_manager.emitir_evento(codigo, "estado_mano", {
@@ -386,6 +398,7 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
     finally:
         conexiones.pop(websocket, None)
         room_manager.desconectar_ws(codigo, websocket)
+        await llamadas.desconectar(codigo, usuario.id, websocket)
         sala = room_manager.obtener_sala(codigo)
         if sala:
             await difundir_orbitas(codigo, sala)

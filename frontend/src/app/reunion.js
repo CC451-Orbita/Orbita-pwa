@@ -50,6 +50,10 @@ export default {
   },
 
   procesarEventoWs(tipo, datos) {
+    if (tipo.startsWith("rtc_")) {
+      this.procesarEventoLlamada(tipo, datos);
+      return;
+    }
     if (tipo === "sala_actualizada") {
       if (this.salaActual?.codigo === datos.codigo) {
         this.salaActual = datos;
@@ -116,14 +120,6 @@ export default {
         this.actualizarRadar();
       }
     }
-  },
-
-  alternarMic() {
-    this.micActivo = !this.micActivo;
-  },
-
-  alternarCam() {
-    this.camActiva = !this.camActiva;
   },
 
   alternarMano() {

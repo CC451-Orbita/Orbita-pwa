@@ -188,3 +188,45 @@ def test_minuta_usa_el_registro_de_la_sala(client, monkeypatch):
     assert respuesta.json()["fuente"] == "registro"
     assert "Propuesta de prueba para el jueves." in respuesta.json()["minuta"]
     assert "Decisiones acordadas" not in respuesta.json()["minuta"]
+
+
+def recibir_evento(ws, tipo):
+    while (evento := ws.receive_json())["tipo"] != tipo:
+        pass
+    return evento["datos"]
+
+
+def test_senales_webrtc_entre_participantes(client):
+    anfitrion = registrar(client, "Anfitrión de prueba")
+    codigo = client.post("/api/salas", json={"nombre": "Sala de prueba"}).json()["codigo"]
+    ruta = f"/ws/sala/{codigo}"
+    client.post(f"/api/salas/{codigo}/unirse")
+
+    with TestClient(app) as invitado:
+        invitacion = registrar(invitado, "Invitado de prueba")
+        invitado.post(f"/api/salas/{codigo}/unirse")
+        with client.websocket_connect(ruta) as uno:
+            uno.send_json({"tipo": "rtc_presencia", "datos": {"disponible": True}})
+            uno.send_json({"tipo": "rtc_listar", "datos": {}})
+            assert recibir_evento(uno, "rtc_participantes") == {"usuarios": []}
+            cookie_invitado = invitado.cookies.get("orbita_sesion")
+            with client.websocket_connect(ruta, headers={"Cookie": f"orbita_sesion={cookie_invitado}"}) as dos:
+                dos.send_json({"tipo": "rtc_presencia", "datos": {"disponible": True}})
+                dos.send_json({"tipo": "rtc_listar", "datos": {}})
+                assert recibir_evento(dos, "rtc_participantes") == {"usuarios": [anfitrion["id"]]}
+                assert recibir_evento(uno, "rtc_presencia") == {
+                    "usuario_id": invitacion["id"], "disponible": True,
+                }
+                oferta = {"type": "offer", "sdp": "v=0"}
+                uno.send_json({"tipo": "rtc_senal", "datos": {
+                    "destinatario_id": invitacion["id"],
+                    "remitente_id": "valor que no se acepta del cliente",
+                    "descripcion": oferta,
+                }})
+                assert recibir_evento(dos, "rtc_senal") == {
+                    "remitente_id": anfitrion["id"], "descripcion": oferta,
+                }
+                dos.send_json({"tipo": "rtc_presencia", "datos": {"disponible": False}})
+                assert recibir_evento(uno, "rtc_presencia") == {
+                    "usuario_id": invitacion["id"], "disponible": False,
+                }

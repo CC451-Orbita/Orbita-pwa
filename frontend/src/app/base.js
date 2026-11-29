@@ -6,6 +6,10 @@ import { dibujarIconos } from "../iconos.js";
 
 export default {
   async init() {
+    window.addEventListener("pagehide", () => this.terminarLlamada());
+    window.addEventListener("pageshow", evento => {
+      if (evento.persisted && this.vista === "reunion") this.iniciarLlamada();
+    });
     window.addEventListener("orbita:sesion-vencida", () => this.limpiarSesion("auth"));
     this.cargarPreferenciasAccesibilidad();
     this.inicializarReconocimientoVoz();
@@ -27,6 +31,7 @@ export default {
   },
 
   limpiarSesion(vista) {
+    this.terminarLlamada();
     orbitaApi.desconectarWs();
     this.usuario = null;
     this.salaActual = null;
@@ -45,7 +50,13 @@ export default {
   },
 
   navegarA(nuevaVista) {
+    if (this.vista === "reunion" && nuevaVista !== "reunion") this.terminarLlamada();
+    const vistasDeSala = ["espera", "reunion"];
+    if (vistasDeSala.includes(this.vista) && !vistasDeSala.includes(nuevaVista)) {
+      orbitaApi.desconectarWs();
+    }
     this.vista = nuevaVista;
+    if (nuevaVista === "reunion") this.iniciarLlamada();
     if (nuevaVista === "salas") {
       this.cargarMisReuniones();
     }

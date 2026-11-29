@@ -65,6 +65,8 @@ Reglas:
 - **Barra superior en móvil.** El tema y su porcentaje de equilibrio comparten una fila con «Compartir» y «Publicar aporte». Las pestañas ocupan la fila siguiente. Los controles conservan un área táctil de al menos 44 px de alto.
 - **Barra de controles de la llamada** (`.controles-reunion` + `.control-llamada`): barra flotante centrada. Cada control muestra un ícono y un texto que cambia con el estado («Silenciado», «Mano levantada»). En pantallas de menos de 640 px, el texto queda solo para lectores de pantalla. `apagado` marca en rojo y `destacado` en azafrán.
 
+- **Audio y video:** la cámara propia y las de participantes aparecen en una cuadrícula compacta debajo de la vista de reunión. Los dispositivos empiezan apagados, se activan por separado y se liberan al salir. Los controles conservan un nombre accesible estable y comunican su estado con `aria-pressed`.
+
 ## Superficies y formularios
 
 - **Paneles** (`.tarjeta-vidrio`): superficie translúcida con desenfoque y borde `--color-borde`. Las estrellas del fondo se intuyen detrás.

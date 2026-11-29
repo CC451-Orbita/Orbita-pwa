@@ -965,24 +965,54 @@ Acuerdos y cierre</textarea>
         </form>
       </dialog>
 
+      <section class="grid gap-2 py-2" aria-label="Audio y video de la reunión"
+               x-show="estadoLlamada || mensajeLlamada || camActiva || mediosRemotos.length"
+               x-cloak>
+        <p class="text-xs text-slate-400" role="status" x-show="estadoLlamada" x-text="estadoLlamada"></p>
+        <p class="text-xs text-red-300" role="alert" x-show="mensajeLlamada" x-text="mensajeLlamada"></p>
+        <div class="flex flex-wrap gap-2">
+          <figure x-show="camActiva" class="w-36 max-w-full">
+            <video autoplay muted playsinline aria-label="Vista previa de tu cámara"
+                   class="aspect-video w-full rounded-lg bg-slate-950 object-cover"
+                   x-effect="mostrarVistaPrevia($el, camActiva)"></video>
+            <figcaption class="mt-1 text-xs text-slate-400">Tu cámara</figcaption>
+          </figure>
+          <template x-for="medio in mediosRemotos" :key="medio.id">
+            <figure :class="medio.tieneVideo || medio.reproduccionBloqueada ? 'w-36 max-w-full' : 'sr-only'">
+              <video autoplay playsinline
+                     :aria-label="`Audio y video de ${salaActual?.participantes?.[medio.id]?.nombre || 'Participante'}`"
+                     :class="medio.tieneVideo ? 'aspect-video w-full rounded-lg bg-slate-950 object-cover' : 'sr-only'"
+                     x-init="$nextTick(() => reproducirMedioRemoto($el, medio.id))"></video>
+              <figcaption class="mt-1 break-words text-xs text-slate-400"
+                          x-text="salaActual?.participantes?.[medio.id]?.nombre || 'Participante'"></figcaption>
+              <button x-show="medio.reproduccionBloqueada" type="button"
+                      class="boton boton-secundario boton-compacto mt-1"
+                      @click="reproducirMedioRemoto($el.parentElement.querySelector('video'), medio.id)">
+                Activar reproducción
+              </button>
+            </figure>
+          </template>
+        </div>
+      </section>
+
       <!-- Barra de controles de la llamada -->
       <div class="controles-reunion" role="toolbar" aria-label="Controles de la reunión">
         <button type="button" class="control-llamada" :class="micActivo ? '' : 'apagado'"
                 :aria-pressed="micActivo" @click="alternarMic()"
-                title="Micrófono">
+                :disabled="!llamadaDisponible || activandoMic" aria-label="Micrófono" title="Micrófono">
           <span class="control-llamada-icono">
-            <i data-lucide="mic" class="w-5 h-5" x-show="micActivo"></i>
-            <i data-lucide="mic-off" class="w-5 h-5" x-show="!micActivo"></i>
+            <i data-lucide="mic" class="w-5 h-5" aria-hidden="true" x-show="micActivo"></i>
+            <i data-lucide="mic-off" class="w-5 h-5" aria-hidden="true" x-show="!micActivo"></i>
           </span>
           <span class="control-llamada-texto" x-text="micActivo ? 'Micrófono' : 'Silenciado'"></span>
         </button>
 
         <button type="button" class="control-llamada" :class="camActiva ? '' : 'apagado'"
                 :aria-pressed="camActiva" @click="alternarCam()"
-                title="Cámara">
+                :disabled="!llamadaDisponible || activandoCam" aria-label="Cámara" title="Cámara">
           <span class="control-llamada-icono">
-            <i data-lucide="video" class="w-5 h-5" x-show="camActiva"></i>
-            <i data-lucide="video-off" class="w-5 h-5" x-show="!camActiva"></i>
+            <i data-lucide="video" class="w-5 h-5" aria-hidden="true" x-show="camActiva"></i>
+            <i data-lucide="video-off" class="w-5 h-5" aria-hidden="true" x-show="!camActiva"></i>
           </span>
           <span class="control-llamada-texto" x-text="camActiva ? 'Cámara' : 'Sin cámara'"></span>
         </button>
