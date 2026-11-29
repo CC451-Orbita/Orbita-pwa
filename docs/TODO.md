@@ -15,7 +15,4 @@ Tareas conocidas que faltan para completar la app. Al terminar una, se borra de 
 
 ## Interfaz
 
-- **Barra superior de la reunión en móvil.** Revisar el alto total que ocupa antes del sistema solar.
-- **Selectores de registro** (color y canal). Siguen con el estilo nativo del navegador; adaptarlos a `docs/DISENO.md`.
-- **Órbitas superpuestas.** Cuando todos están en equilibrio, sus órbitas coinciden y la línea se ve más gruesa que el anillo.
 - **Acta con contenido real.** Revisar la pantalla del acta con una minuta generada.

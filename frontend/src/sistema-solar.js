@@ -13,6 +13,7 @@ const PREFIJO_RADAR = "radar";
 const DURACION_CAMBIO = 1800;
 const DURACION_REDUCIDA = 450;
 const DURACION_LLEGADA = 2600;
+const ANCHO_ORBITA = 0.8;
 
 function suavizar(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -181,7 +182,7 @@ export class SistemaSolar {
     const color = p.color || "#6cb6ff";
 
     const orbita = el("circle", {
-      cx: this.cx, cy: this.cy, fill: "none", stroke: "var(--tinta)", "stroke-width": 0.8, opacity: 0.16
+      cx: this.cx, cy: this.cy, fill: "none", stroke: "var(--tinta)", "stroke-width": ANCHO_ORBITA, opacity: 0
     }, this.capaOrbitas);
     const cola = el("path", { fill: color, opacity: 0 }, this.capaColas);
 
@@ -230,6 +231,28 @@ export class SistemaSolar {
     nodos.cola.setAttribute("d",
       `M${(x + px).toFixed(1)} ${(y + py).toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)} L${(x - px).toFixed(1)} ${(y - py).toFixed(1)} Z`);
     nodos.cola.setAttribute("opacity", (0.45 * intensidad).toFixed(2));
+  }
+
+  dibujarOrbitas() {
+    const radios = [...this.estados.values()].sort((a, b) => a.radio - b.radio);
+    let grupo = null;
+
+    for (const { radio, opacidadOrbita, nodos: { orbita } } of radios) {
+      orbita.setAttribute("r", radio.toFixed(1));
+      if (opacidadOrbita <= 0 || Math.abs(radio - this.opciones.rEq) <= ANCHO_ORBITA) {
+        orbita.setAttribute("opacity", 0);
+      } else if (!grupo || radio - grupo.radio >= ANCHO_ORBITA) {
+        grupo = { radio, orbita, opacidadOrbita };
+        orbita.setAttribute("opacity", opacidadOrbita.toFixed(3));
+      } else if (opacidadOrbita > grupo.opacidadOrbita) {
+        grupo.orbita.setAttribute("opacity", 0);
+        grupo.orbita = orbita;
+        grupo.opacidadOrbita = opacidadOrbita;
+        orbita.setAttribute("opacity", opacidadOrbita.toFixed(3));
+      } else {
+        orbita.setAttribute("opacity", 0);
+      }
+    }
   }
 
   iniciarLoopAnimacion() {
@@ -294,10 +317,10 @@ export class SistemaSolar {
           estado.y = y;
           nodos.grupo.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
           nodos.grupo.setAttribute("opacity", opacidad.toFixed(2));
-          nodos.orbita.setAttribute("r", estado.radio.toFixed(1));
-          nodos.orbita.setAttribute("opacity", opacidadOrbita.toFixed(3));
+          estado.opacidadOrbita = opacidadOrbita;
           Astros.orientar(nodos.luz, x, y, this.cx, this.cy);
         }
+        this.dibujarOrbitas();
       }
 
       this.animacionId = requestAnimationFrame(paso);

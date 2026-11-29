@@ -62,12 +62,14 @@ Reglas:
 ### Controles de la reunión
 
 - **Selector de vista** (`.selector-vista` + `.opcion-vista`): un solo control con opciones y `aria-pressed`. La opción activa se marca en azafrán. En móvil se convierte en pestañas con ícono y texto corto.
+- **Barra superior en móvil.** El tema y su porcentaje de equilibrio comparten una fila con «Compartir» y «Publicar aporte». Las pestañas ocupan la fila siguiente. Los controles conservan un área táctil de al menos 44 px de alto.
 - **Barra de controles de la llamada** (`.controles-reunion` + `.control-llamada`): barra flotante centrada. Cada control muestra un ícono y un texto que cambia con el estado («Silenciado», «Mano levantada»). En pantallas de menos de 640 px, el texto queda solo para lectores de pantalla. `apagado` marca en rojo y `destacado` en azafrán.
 
 ## Superficies y formularios
 
 - **Paneles** (`.tarjeta-vidrio`): superficie translúcida con desenfoque y borde `--color-borde`. Las estrellas del fondo se intuyen detrás.
 - **Campos de formulario:** esquinas de 0,6 rem. El foco se muestra con un contorno azafrán claro de 2 px. Nunca se quita el contorno de foco sin dar una alternativa visible.
+- **Selectores de registro.** Conservan la selección nativa con teclado y usan la superficie oscura, el contorno de foco y una flecha de Lucide. El color orbital muestra una muestra junto a su nombre. Los campos se apilan en poco espacio o con el texto ampliado.
 - **Nombres de los campos.** Todo campo tiene un nombre accesible: una `label` con `for` que apunta al `id` del campo, o `aria-label` si no hay etiqueta visible (chat, código de sala). Las etiquetas no terminan en dos puntos.
 - **Errores de formulario.** Cada error se muestra junto a su campo y dice cómo corregirlo («Usa entre 3 y 30 caracteres»). El campo se marca con `aria-invalid`, el mensaje se enlaza con `aria-describedby` y el foco pasa al primer campo con error. Los demás valores se conservan. Los errores generales (credenciales incorrectas) van en un bloque con `role="alert"`.
 - **Diálogos:** mismos componentes que las pantallas. Se cierran con Escape. La excepción es la invitación del anfitrión, que pide una respuesta explícita.
@@ -78,7 +80,7 @@ Módulo compartido `frontend/src/astros.js`, que usan la portada (`portada.js`) 
 
 - **Sol:** disco más claro en el centro y más oscuro en el borde, granulación fija con `feTurbulence` y una corona amplia. Siempre lleva el rótulo «tema».
 - **Planetas:** una capa de luz y sombra que se gira en cada cuadro para que el lado iluminado mire al sol. Tienen una atmósfera tenue del color de la persona. Tu planeta lleva un anillo fino y el rótulo «(tú)».
-- **Órbitas:** líneas blancas finas con poca opacidad. El anillo de equilibrio es punteado y más discreto que cualquier órbita.
+- **Órbitas:** líneas blancas finas con poca opacidad. Los planetas que comparten una órbita usan una sola línea. El anillo de equilibrio conserva su trazo punteado cuando los planetas se sitúan sobre él.
 - **Radio:** `rEq · √(cuota ideal / cuota real)`, la misma regla en la portada y en la reunión.
 - **Cambio de órbita:** transferencia suave de 1,8 s con aceleración y frenado. Nunca un salto.
 - **Llegada de un participante:** entra como cometa en espiral, en unos 2,6 s, hasta el hueco más amplio entre los planetas que ya están. Los lectores de pantalla anuncian «X se unió a la sala».

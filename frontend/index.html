@@ -20,7 +20,7 @@
 
   <!-- ================= BARRA SUPERIOR EJECUTIVA ================= -->
   <header class="barra-superior h-14 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
-    <a href="#" class="marca" @click.prevent="navegarA(usuario ? 'salas' : 'bienvenida')"
+    <a href="#" class="marca shrink-0" @click.prevent="navegarA(usuario ? 'salas' : 'bienvenida')"
        :aria-label="usuario ? 'Órbita, ir a mis salas' : 'Órbita, ir al inicio'">
       <svg class="marca-simbolo" viewBox="0 0 32 32" aria-hidden="true">
         <circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/>
@@ -34,12 +34,12 @@
     <!-- Menú de usuario y accesibilidad con menú desplegable -->
     <div class="flex items-center gap-2 min-w-0">
       <template x-if="usuario">
-        <div class="relative" x-data="{ abierto: false }" @click.outside="abierto = false">
+        <div class="relative min-w-0" x-data="{ abierto: false }" @click.outside="abierto = false">
           <button @click="abierto = !abierto"
-                  class="boton boton-secundario boton-compacto" :aria-expanded="abierto" aria-haspopup="true">
-            <span class="w-2.5 h-2.5 rounded-full" :style="`background-color: ${usuario.color}`"></span>
+                  class="boton boton-secundario boton-compacto max-w-full" :aria-expanded="abierto" aria-haspopup="true">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="`background-color: ${usuario.color}`"></span>
             <span x-text="usuario.nombre" class="text-slate-200 truncate max-w-[9rem] sm:max-w-[14rem]"></span>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true"></i>
           </button>
 
           <!-- Menú anidado desplegable -->
@@ -62,7 +62,7 @@
       </template>
 
       <!-- Botón de centro de accesibilidad -->
-      <button class="boton boton-icono"
+      <button class="boton boton-icono shrink-0"
               @click="mostrarModalAccesibilidad = true"
               title="Centro de accesibilidad e inclusión"
               aria-label="Abrir centro de accesibilidad">
@@ -72,7 +72,8 @@
   </header>
 
   <!-- ================= CONTENEDOR PRINCIPAL ================= -->
-  <main class="flex-1 w-full flex flex-col justify-center max-w-7xl mx-auto p-4 sm:p-6">
+  <main class="flex-1 w-full flex flex-col justify-center max-w-7xl mx-auto p-4 sm:p-6"
+        :class="{ 'principal-reunion': vista === 'reunion' }">
     <h1 class="sr-only">Órbita</h1>
 
     <!-- 1. PANTALLA: BIENVENIDA -->
@@ -164,23 +165,30 @@
                    class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sol">
             <p id="registro-nombre-error" class="mt-1 text-xs text-rose-300" x-show="erroresRegistro.nombre" x-text="erroresRegistro.nombre"></p>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="selectores-registro">
             <div>
               <label for="registro-color" class="block text-xs font-semibold text-slate-300 mb-1">Color orbital</label>
-              <select id="registro-color" x-model="authForm.regColor" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
-                <option value="#0ea5e9">Azul acero</option>
-                <option value="#0284c7">Cian profundo</option>
-                <option value="#059669">Verde esmeralda</option>
-                <option value="#d97706">Ámbar cálido</option>
-                <option value="#475569">Gris corporativo</option>
-              </select>
+              <div class="selector-registro selector-registro-color">
+                <select id="registro-color" x-model="authForm.regColor">
+                  <option value="#0ea5e9">Azul acero</option>
+                  <option value="#0284c7">Cian profundo</option>
+                  <option value="#059669">Verde esmeralda</option>
+                  <option value="#d97706">Ámbar cálido</option>
+                  <option value="#475569">Gris corporativo</option>
+                </select>
+                <span class="muestra-color" :style="{ backgroundColor: authForm.regColor }" aria-hidden="true"></span>
+                <i data-lucide="chevron-down" class="flecha-selector" aria-hidden="true"></i>
+              </div>
             </div>
             <div>
               <label for="registro-canal" class="block text-xs font-semibold text-slate-300 mb-1">Canal</label>
-              <select id="registro-canal" x-model="authForm.regCanal" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none">
-                <option value="texto">Texto y notas</option>
-                <option value="voz">Voz en llamada</option>
-              </select>
+              <div class="selector-registro">
+                <select id="registro-canal" x-model="authForm.regCanal">
+                  <option value="texto">Texto y notas</option>
+                  <option value="voz">Voz en llamada</option>
+                </select>
+                <i data-lucide="chevron-down" class="flecha-selector" aria-hidden="true"></i>
+              </div>
             </div>
           </div>
           <button type="submit" :disabled="cargandoAuth"
@@ -483,7 +491,7 @@ Acuerdos y cierre</textarea>
     <!-- 6. PANTALLA: REUNIÓN EN VIVO (CHAT GRUPAL + CHAT CON AGENTE + FORMATO DE APORTE EDITABLE) -->
     <section x-show="vista === 'reunion'" class="sala-reunion w-full flex-1 flex flex-col" x-transition>
 
-      <div class="barra-reunion mb-3">
+      <div class="barra-reunion">
         <!-- Cambio de vista del panel central (escritorio) -->
         <div class="barra-reunion-escritorio selector-vista" role="group" aria-label="Vista del panel central">
           <button type="button" class="opcion-vista" :aria-pressed="pestañaCentro === 'radar'"
@@ -499,7 +507,7 @@ Acuerdos y cierre</textarea>
         <!-- Tema activo y equilibrio de la conversación -->
         <div class="tema-actual" aria-live="polite">
           <span class="tema-actual-sol" aria-hidden="true"></span>
-          <span class="tema-reunion" x-text="salaActual?.tema_activo?.titulo || 'General'"></span>
+          <h2 class="tema-reunion" x-text="salaActual?.tema_activo?.titulo || 'General'"></h2>
           <span class="equilibrio" :title="`Equilibrio de la participación: ${salaActual?.indice_equilibrio ?? 100} %`">
             <span class="equilibrio-etiqueta">Equilibrio</span>
             <span class="equilibrio-barra" aria-hidden="true">
@@ -511,8 +519,8 @@ Acuerdos y cierre</textarea>
 
         <div class="acciones-reunion">
           <details class="compartir-reunion relative" @keydown.escape="$el.open = false" @click.outside="$el.open = false">
-            <summary class="boton boton-secundario" aria-label="Compartir la sala">
-              <i data-lucide="share-2" class="w-4 h-4"></i><span class="texto-opcional">Compartir</span>
+            <summary class="boton boton-secundario" aria-label="Compartir la sala" title="Compartir la sala">
+              <i data-lucide="share-2" class="w-4 h-4" aria-hidden="true"></i><span class="texto-opcional">Compartir</span>
             </summary>
             <div class="menu-compartir">
               <p class="menu-compartir-codigo" x-text="`Sala ${salaActual?.codigo || ''}`"></p>
@@ -522,7 +530,7 @@ Acuerdos y cierre</textarea>
           </details>
           <button type="button" class="boton boton-primario publicar-reunion"
                   @click="abrirBorradorAporte()" :disabled="cargandoFormatoAporte">
-            <i data-lucide="plus" class="w-4 h-4"></i><span>Publicar aporte</span>
+            <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i><span>Publicar aporte</span>
           </button>
           <button type="button" class="boton boton-icono barra-reunion-escritorio"
                   @click="panelLateralAbierto = !panelLateralAbierto" :aria-expanded="panelLateralAbierto"
