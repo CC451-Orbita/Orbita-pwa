@@ -7,6 +7,7 @@
  */
 import estado from "./estado.js";
 import base from "./base.js";
+import avisos from "./avisos.js";
 import dictado from "./dictado.js";
 import acceso from "./acceso.js";
 import reuniones from "./reuniones.js";
@@ -17,5 +18,5 @@ import llamada, { estadoInicialLlamada } from "./llamada.js";
 import accesibilidad from "./accesibilidad.js";
 
 export function orbitaApp() {
-  return Object.assign(estado(), estadoInicialLlamada(), base, dictado, acceso, reuniones, salas, aportes, reunion, accesibilidad, llamada);
+  return Object.assign(estado(), estadoInicialLlamada(), base, avisos, dictado, acceso, reuniones, salas, aportes, reunion, accesibilidad, llamada);
 }

@@ -8,6 +8,7 @@
  * astros.js, que orienta la luz de cada planeta hacia el sol.
  */
 import { Astros } from "./astros.js";
+import { Hand } from "lucide";
 
 const PREFIJO_RADAR = "radar";
 const DURACION_CAMBIO = 1800;
@@ -162,8 +163,10 @@ export class SistemaSolar {
       estado.datos = p;
       const nombre = p.id === miId ? `${p.nombre} (tú)` : p.nombre;
       estado.nodos.etiqueta.textContent = nombre;
+      estado.nodos.luna.setAttribute("visibility", p.mano_levantada ? "visible" : "hidden");
+      const mano = p.mano_levantada ? (p.id === miId ? " Pediste la palabra." : " Pide la palabra.") : "";
       estado.nodos.grupo.setAttribute("aria-label",
-        `${nombre}: ${Math.round(cuota * 100)} % del tiempo de palabra. Ver detalle.`);
+        `${nombre}: ${Math.round(cuota * 100)} % del tiempo de palabra.${mano} Ver detalle.`);
     });
 
     // Participantes que salieron
@@ -194,6 +197,15 @@ export class SistemaSolar {
     }
     const luz = Astros.planeta(grupo, color, tamano, PREFIJO_RADAR);
     const destello = el("circle", { r: tamano * 1.3, fill: "#fff", opacity: 0 }, grupo);
+    const luna = el("g", {
+      class: "luna-turno", transform: "translate(14 -14)", visibility: "hidden", "aria-hidden": "true"
+    }, grupo);
+    el("circle", { r: 10, fill: "var(--sol-claro)", stroke: "var(--noche)", "stroke-width": 1.5 }, luna);
+    const mano = el("g", {
+      transform: "translate(-7 -7) scale(.58)", fill: "none", stroke: "var(--noche)",
+      "stroke-width": 2.3, "stroke-linecap": "round", "stroke-linejoin": "round"
+    }, luna);
+    for (const [etiqueta, atributos] of Hand) el(etiqueta, atributos, mano);
     const etiqueta = el("text", {
       class: "etiqueta-planeta", y: tamano + 17, "text-anchor": "middle",
       fill: "var(--tinta)", "font-size": 12, "font-weight": 700
@@ -212,7 +224,7 @@ export class SistemaSolar {
       }
     });
 
-    return { grupo, orbita, cola, luz, destello, etiqueta, tamano };
+    return { grupo, orbita, cola, luz, destello, etiqueta, tamano, luna };
   }
 
   /** Cola de cometa: una cuña que se afina hacia atrás desde la cabeza. */

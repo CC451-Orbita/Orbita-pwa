@@ -39,6 +39,70 @@ body {
   backdrop-filter: blur(10px);
 }
 
+.aviso-flotante {
+  --borde-aviso: #8fb6ff;
+  position: fixed;
+  z-index: 60;
+  inset-block-start: 4.25rem;
+  inset-inline-end: 0.75rem;
+  inline-size: min(22rem, calc(100% - 1.5rem));
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--borde-aviso);
+  border-inline-start-width: 0.375rem;
+  border-radius: 0.85rem;
+  color: var(--tinta);
+  background: var(--superficie);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 55%);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.aviso-flotante[data-tipo="error"] {
+  --borde-aviso: #fda4af;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-flotante {
+    animation: entrada-aviso 220ms ease-out both;
+  }
+}
+
+@keyframes entrada-aviso {
+  from { opacity: 0; transform: translateX(0.75rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.aviso-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.aviso-flotante button,
+.aviso-flotante textarea {
+  pointer-events: auto;
+}
+
+.aviso-flotante textarea {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--trazo);
+  border-radius: 0.6rem;
+  background: var(--noche);
+}
+
+body.alto-contraste .aviso-flotante {
+  background: #000;
+  border-color: #fff;
+  color: #fff;
+}
+
+@media print {
+  .aviso-flotante { display: none !important; }
+}
+
 .marca {
   display: inline-flex;
   align-items: center;
@@ -395,6 +459,18 @@ body.alto-contraste .selector-registro select {
 /* El foco del teclado se dibuja como un anillo alrededor del planeta */
 .foco-planeta {
   opacity: 0;
+}
+
+.luna-turno {
+  pointer-events: none;
+}
+
+.solicitudes-turno {
+  border-color: var(--sol);
+  color: var(--sol-claro);
+  background: var(--superficie);
+  max-height: 5rem;
+  overflow-y: auto;
 }
 
 .nodo-planeta:focus-visible .foco-planeta {

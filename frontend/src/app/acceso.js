@@ -28,6 +28,7 @@ export default {
       this.usuario = u;
       this.authForm.loginPass = "";
       this.navegarA("salas");
+      await this.abrirEnlaceCompartido();
     } catch (err) {
       this.errorAuth = err.message;
     } finally {
@@ -83,6 +84,7 @@ export default {
       this.usuario = u;
       this.authForm.regPass = "";
       this.navegarA("salas");
+      await this.abrirEnlaceCompartido();
     } catch (err) {
       // Errores de validación del servidor (422): mensaje junto a cada campo conocido
       const porCampo = { username: "usuario", password: "contrasena", nombre: "nombre" };

@@ -65,7 +65,7 @@ Reglas:
 - **Barra superior en móvil.** El tema y su porcentaje de equilibrio comparten una fila con «Compartir» y «Publicar aporte». Las pestañas ocupan la fila siguiente. Los controles conservan un área táctil de al menos 44 px de alto.
 - **Barra de controles de la llamada** (`.controles-reunion` + `.control-llamada`): barra flotante centrada. Cada control muestra un ícono y un texto que cambia con el estado («Silenciado», «Mano levantada»). En pantallas de menos de 640 px, el texto queda solo para lectores de pantalla. `apagado` marca en rojo y `destacado` en azafrán.
 
-- **Audio y video:** la cámara propia y las de participantes aparecen en una cuadrícula compacta debajo de la vista de reunión. Los dispositivos empiezan apagados, se activan por separado y se liberan al salir. Los controles conservan un nombre accesible estable y comunican su estado con `aria-pressed`.
+- **Audio y video:** la cámara propia y las de participantes aparecen en una cuadrícula compacta debajo de la vista de reunión. Los dispositivos empiezan apagados, se activan por separado y se liberan al salir. Los controles conservan un nombre accesible estable y comunican su estado con `aria-pressed`. Si el navegador bloquea la reproducción automática, aparece un botón para escuchar la llamada, incluso con ambas cámaras apagadas.
 
 ## Superficies y formularios
 
@@ -81,7 +81,7 @@ Reglas:
 Módulo compartido `frontend/src/astros.js`, que usan la portada (`portada.js`) y la reunión (`sistema-solar.js`).
 
 - **Sol:** disco más claro en el centro y más oscuro en el borde, granulación fija con `feTurbulence` y una corona amplia. Siempre lleva el rótulo «tema».
-- **Planetas:** una capa de luz y sombra que se gira en cada cuadro para que el lado iluminado mire al sol. Tienen una atmósfera tenue del color de la persona. Tu planeta lleva un anillo fino y el rótulo «(tú)».
+- **Planetas:** una capa de luz y sombra que se gira en cada cuadro para que el lado iluminado mire al sol. Tienen una atmósfera tenue del color de la persona. Tu planeta lleva un anillo fino y el rótulo «(tú)». Al pedir la palabra, aparece junto al planeta una luna azafrán con un ícono de mano, fija respecto al planeta.
 - **Órbitas:** líneas blancas finas con poca opacidad. Los planetas que comparten una órbita usan una sola línea. El anillo de equilibrio conserva su trazo punteado cuando los planetas se sitúan sobre él.
 - **Radio:** `rEq · √(cuota ideal / cuota real)`, la misma regla en la portada y en la reunión.
 - **Cambio de órbita:** transferencia suave de 1,8 s con aceleración y frenado. Nunca un salto.
@@ -106,6 +106,7 @@ Módulo `frontend/src/cielo.js`. Se activa con `<canvas class="cielo">` y se con
 - **Contraste:** el texto secundario debe cumplir WCAG AA (4,5:1) sobre `--superficie`.
 - **Encabezados:** la página tiene un único `h1` («Órbita», solo para lectores de pantalla) y cada pantalla abre con su `h2`.
 - **Elementos interactivos dibujados en SVG** (planetas): `role="button"`, `tabindex="0"`, respuesta a Enter y Espacio, anillo de foco visible y `aria-label` con nombre y porcentaje.
+- **Solicitudes de palabra.** Las solicitudes activas aparecen arriba del chat y se anuncian a lectores de pantalla desde cualquier vista de la reunión. Cuando otra persona levanta la mano, suena un tono corto si el navegador permite reproducirlo. En baja estimulación se omite el sonido.
 
 ## Acta de la reunión
 
@@ -119,6 +120,7 @@ El acta conserva la jerarquía de títulos y listas. Identifica si el contenido 
 - Los datos de ejemplo se identifican como tales («Ejemplo con cuatro participantes»).
 
 - **Aviso de conexión.** Aparece bajo la barra superior y se anuncia como estado. Al intentar crear una sala o entrar a una reunión sin conexión, el foco pasa al aviso.
+- **Avisos de acciones.** Aparecen a la derecha bajo la barra superior y se anuncian como estado. El borde estelar distingue las confirmaciones y el rosado marca los errores. Una entrada de 220 ms con un desplazamiento corto ayuda a detectar un aviso nuevo. Se omite con «Reducir movimiento» o baja estimulación. Los avisos no toman el foco ni bloquean la reunión. Las confirmaciones se retiran en unos segundos y los errores pueden cerrarse. Si falla la copia al portapapeles, el aviso ofrece el texto para copiarlo manualmente.
 
 ## Qué evitar
 

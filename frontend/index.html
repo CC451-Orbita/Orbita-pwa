@@ -80,6 +80,19 @@
     Sin conexión con Órbita. Comprueba tu red y recarga para acceder a tus reuniones.
   </p>
 
+  <p class="sr-only" role="status" aria-atomic="true" x-text="aviso?.mensaje || ''"></p>
+  <template x-for="avisoActual in (aviso ? [aviso] : [])" :key="avisoActual.id">
+    <div class="aviso-flotante" :data-tipo="avisoActual.tipo">
+      <div class="aviso-cabecera">
+        <p x-text="avisoActual.mensaje" aria-hidden="true"></p>
+        <button type="button" class="boton boton-secundario boton-compacto" x-show="avisoActual.tipo === 'error'"
+                @click="cerrarAviso()" aria-label="Cerrar aviso">Cerrar</button>
+      </div>
+      <textarea x-show="avisoActual.textoParaCopiar" :value="avisoActual.textoParaCopiar"
+                @focus="$el.select()" rows="2" readonly aria-label="Texto para copiar"></textarea>
+    </div>
+  </template>
+
   <!-- ================= CONTENEDOR PRINCIPAL ================= -->
   <main class="flex-1 w-full flex flex-col justify-center max-w-7xl mx-auto p-4 sm:p-6"
         :class="{ 'principal-reunion': vista === 'reunion' }">
@@ -461,7 +474,7 @@ Acuerdos y cierre</textarea>
             <p class="text-xs text-slate-400 mt-0.5">Código de acceso: <span class="text-sky-400 font-mono font-bold" x-text="salaActual ? salaActual.codigo : ''"></span></p>
           </div>
           <button class="boton boton-primario"
-                  @click="permitirAccesoConConexion() && navegarA('reunion')">
+                  @click="entrarAReunion()">
             <span>Ingresar a la reunión</span>
             <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
           </button>
@@ -499,6 +512,7 @@ Acuerdos y cierre</textarea>
 
     <!-- 6. PANTALLA: REUNIÓN EN VIVO (CHAT GRUPAL + CHAT CON AGENTE + FORMATO DE APORTE EDITABLE) -->
     <section x-show="vista === 'reunion'" class="sala-reunion w-full flex-1 flex flex-col" x-transition>
+      <p class="sr-only" role="status" aria-atomic="true" x-text="mensajeTurnos()"></p>
 
       <div class="barra-reunion">
         <!-- Cambio de vista del panel central (escritorio) -->
@@ -728,6 +742,11 @@ Acuerdos y cierre</textarea>
 
           <!-- 1. CHAT GRUPAL (Interacción libre entre todos) -->
           <div x-show="pestañaLateral === 'chat'" class="flex-1 flex flex-col p-2.5 overflow-hidden">
+            <div x-show="mensajeTurnos()" aria-hidden="true"
+                 class="solicitudes-turno flex items-start gap-2 px-2 py-1.5 rounded-lg border mb-2 text-xs">
+              <i data-lucide="hand" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
+              <p class="min-w-0 break-words" x-text="mensajeTurnos()"></p>
+            </div>
             <div id="contenedor-mensajes-chat" class="flex-1 overflow-y-auto space-y-2 mb-2 pr-1 text-xs">
               <template x-for="msg in (salaActual ? salaActual.chat_grupal : [])" :key="msg.id">
                 <div class="p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
@@ -979,6 +998,13 @@ Acuerdos y cierre</textarea>
                x-cloak>
         <p class="text-xs text-slate-400" role="status" x-show="estadoLlamada" x-text="estadoLlamada"></p>
         <p class="text-xs text-red-300" role="alert" x-show="mensajeLlamada" x-text="mensajeLlamada"></p>
+        <div x-show="mediosRemotos.some(medio => medio.tieneAudio && medio.audioBloqueado)"
+             class="flex flex-wrap items-center gap-2">
+          <p class="text-sm text-slate-300">El navegador bloqueó la reproducción automática del audio.</p>
+          <button type="button" class="boton boton-secundario boton-compacto" @click="reproducirAudiosPendientes()">
+            Activar audio de la llamada
+          </button>
+        </div>
         <div class="flex flex-wrap gap-2">
           <figure x-show="camActiva" class="w-36 max-w-full">
             <video autoplay muted playsinline aria-label="Vista previa de tu cámara"
@@ -987,19 +1013,17 @@ Acuerdos y cierre</textarea>
             <figcaption class="mt-1 text-xs text-slate-400">Tu cámara</figcaption>
           </figure>
           <template x-for="medio in mediosRemotos" :key="medio.id">
-            <figure :class="medio.tieneVideo || medio.reproduccionBloqueada ? 'w-36 max-w-full' : 'sr-only'">
-              <video autoplay playsinline
-                     :aria-label="`Audio y video de ${salaActual?.participantes?.[medio.id]?.nombre || 'Participante'}`"
-                     :class="medio.tieneVideo ? 'aspect-video w-full rounded-lg bg-slate-950 object-cover' : 'sr-only'"
-                     x-init="$nextTick(() => reproducirMedioRemoto($el, medio.id))"></video>
-              <figcaption class="mt-1 break-words text-xs text-slate-400"
-                          x-text="salaActual?.participantes?.[medio.id]?.nombre || 'Participante'"></figcaption>
-              <button x-show="medio.reproduccionBloqueada" type="button"
-                      class="boton boton-secundario boton-compacto mt-1"
-                      @click="reproducirMedioRemoto($el.parentElement.querySelector('video'), medio.id)">
-                Activar reproducción
-              </button>
-            </figure>
+            <div class="contents">
+              <audio x-init="conectarMedioRemoto($el, medio.id, 'audio')"></audio>
+              <figure x-show="medio.tieneVideo" class="w-36 max-w-full">
+                <video autoplay muted playsinline
+                       :aria-label="`Cámara de ${salaActual?.participantes?.[medio.id]?.nombre || 'Participante'}`"
+                       class="aspect-video w-full rounded-lg bg-slate-950 object-cover"
+                       x-init="conectarMedioRemoto($el, medio.id, 'video')"></video>
+                <figcaption class="mt-1 break-words text-xs text-slate-400"
+                            x-text="salaActual?.participantes?.[medio.id]?.nombre || 'Participante'"></figcaption>
+              </figure>
+            </div>
           </template>
         </div>
       </section>
@@ -1026,10 +1050,10 @@ Acuerdos y cierre</textarea>
           <span class="control-llamada-texto" x-text="camActiva ? 'Cámara' : 'Sin cámara'"></span>
         </button>
 
-        <button type="button" class="control-llamada" :class="manoLevantada ? 'destacado' : ''"
-                :aria-pressed="manoLevantada" @click="alternarMano()">
+        <button type="button" class="control-llamada" :class="manoLevantada() ? 'destacado' : ''"
+                aria-label="Pedir palabra" :aria-pressed="manoLevantada()" @click="alternarMano()">
           <span class="control-llamada-icono"><i data-lucide="hand" class="w-5 h-5"></i></span>
-          <span class="control-llamada-texto" x-text="manoLevantada ? 'Mano levantada' : 'Pedir palabra'"></span>
+          <span class="control-llamada-texto" x-text="manoLevantada() ? 'Mano levantada' : 'Pedir palabra'"></span>
         </button>
 
         <span class="controles-separador" aria-hidden="true"></span>

@@ -17,6 +17,8 @@ export default {
       dibujarIconos();
     });
     await this.cargarSesion();
+    window.addEventListener("hashchange", () => this.abrirEnlaceCompartido());
+    await this.abrirEnlaceCompartido();
   },
 
   async cargarSesion() {
@@ -31,6 +33,7 @@ export default {
   },
 
   limpiarSesion(vista) {
+    this.cerrarAviso();
     this.terminarLlamada();
     orbitaApi.desconectarWs();
     this.usuario = null;
@@ -45,7 +48,7 @@ export default {
       await orbitaApi.salir();
       this.limpiarSesion("bienvenida");
     } catch (error) {
-      alert(error.message);
+      this.mostrarAviso(error.message, "error");
     }
   },
 

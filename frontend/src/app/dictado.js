@@ -27,8 +27,12 @@ export default {
       };
 
       this.reconocimientoVoz.onerror = (e) => {
-        console.warn("Aviso de reconocimiento de voz:", e.error);
         this.dictandoEn = null;
+        if (e.error === "aborted") return;
+        const mensaje = ["not-allowed", "service-not-allowed"].includes(e.error)
+          ? "El navegador no dio permiso para dictar. Revisa los permisos de micrófono."
+          : "No se pudo completar el dictado. Intenta de nuevo o escribe el texto.";
+        this.mostrarAviso(mensaje, "error");
       };
 
       this.reconocimientoVoz.onend = () => {
@@ -41,7 +45,7 @@ export default {
 
   alternarDictadoPorVoz(destino) {
     if (!this.soportaReconocimientoVoz || !this.reconocimientoVoz) {
-      alert("El reconocimiento por voz no está disponible en este navegador o requiere permisos de micrófono.");
+      this.mostrarAviso("El dictado no está disponible en este navegador. Puedes escribir tu mensaje.", "error");
       return;
     }
     if (this.dictandoEn === destino) {
@@ -51,9 +55,9 @@ export default {
       try {
         this.dictandoEn = destino;
         this.reconocimientoVoz.start();
-      } catch (e) {
-        console.warn("Error iniciando dictado:", e);
+      } catch {
         this.dictandoEn = null;
+        this.mostrarAviso("No se pudo iniciar el dictado. Intenta de nuevo o escribe el texto.", "error");
       }
     }
   },

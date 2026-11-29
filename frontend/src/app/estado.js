@@ -7,6 +7,9 @@ export default () => ({
   modoAuth: "login",
   usuario: null,
   errorAuth: "",
+  aviso: null,
+  secuenciaAviso: 0,
+  temporizadorAviso: null,
 
   // Formulario de autenticación
   authForm: {
@@ -87,7 +90,6 @@ export default () => ({
   // Controles de llamada
   micActivo: false,
   camActiva: false,
-  manoLevantada: false,
   sistemaOrbitalD3: null,
   fichaParticipante: null,
 

@@ -34,13 +34,17 @@ async function servidoresIce() {
 }
 
 function mensajeDispositivo(error, tipo) {
-  const dispositivo = tipo === "audio" ? "micrófono" : "cámara";
+  const dispositivo = tipo === "audio" ? "el micrófono" : "la cámara";
   if (error.name === "NotAllowedError" || error.name === "SecurityError") {
-    return `El navegador no dio permiso para usar el ${dispositivo}. Revisa los permisos del sitio.`;
+    return `No hay permiso para usar ${dispositivo}. Si no aparece la solicitud, revisa los permisos de este sitio y los de tu navegador en los ajustes del dispositivo. Luego, inténtalo de nuevo.`;
   }
-  if (error.name === "NotFoundError") return `No se encontró un dispositivo compatible. Conecta un ${dispositivo} e inténtalo otra vez.`;
-  if (error.name === "NotReadableError") return `No se pudo abrir el ${dispositivo}. Comprueba si otra aplicación lo está usando.`;
-  return `No se pudo activar el ${dispositivo}. Inténtalo otra vez.`;
+  if (error.name === "NotFoundError") return `No se encontró ${dispositivo}. Comprueba que esté conectado e inténtalo otra vez.`;
+  if (error.name === "NotReadableError") return `No se pudo abrir ${dispositivo}. Comprueba si otra aplicación lo está usando.`;
+  return `No se pudo activar ${dispositivo}. Inténtalo otra vez.`;
+}
+
+function pistaActiva(flujo) {
+  return flujo.getTracks().some(pista => !pista.muted && pista.readyState === "live");
 }
 
 class LlamadaSala {
@@ -123,7 +127,9 @@ class LlamadaSala {
   crearPar(id) {
     const pc = new RTCPeerConnection({ iceServers: this.servidores });
     const par = {
-      id, pc, emisores: {}, remota: new MediaStream(),
+      id, pc, emisores: {},
+      remota: { audio: new MediaStream(), video: new MediaStream() },
+      elementoAudio: null,
       candidatos: [], cola: Promise.resolve(), intentoIce: false,
     };
     this.pares.set(id, par);
@@ -132,10 +138,10 @@ class LlamadaSala {
     };
     pc.ontrack = ({ track }) => {
       if (!this.seguro(par)) return;
-      for (const anterior of par.remota.getTracks().filter(pista => pista.kind === track.kind)) {
-        par.remota.removeTrack(anterior);
-      }
-      par.remota.addTrack(track);
+      const flujo = par.remota[track.kind];
+      if (!flujo) return;
+      for (const anterior of flujo.getTracks()) flujo.removeTrack(anterior);
+      flujo.addTrack(track);
       this.reflejarMediosRemotos(par);
       for (const evento of ["mute", "unmute", "ended"]) {
         track.addEventListener(evento, () => this.reflejarMediosRemotos(par));
@@ -156,10 +162,25 @@ class LlamadaSala {
 
   reflejarMediosRemotos(par) {
     if (!this.seguro(par)) return;
-    const anterior = this.app.mediosRemotos.find(item => item.id === par.id);
-    const tieneVideo = par.remota.getVideoTracks().some(track => !track.muted && track.readyState === "live");
-    if (anterior) anterior.tieneVideo = tieneVideo;
-    else this.app.mediosRemotos.push({ id: par.id, tieneVideo, reproduccionBloqueada: false });
+    const medios = { tieneAudio: pistaActiva(par.remota.audio), tieneVideo: pistaActiva(par.remota.video) };
+    const medio = this.app.mediosRemotos.find(item => item.id === par.id);
+    if (medio) Object.assign(medio, medios);
+    else this.app.mediosRemotos.push({ id: par.id, ...medios, audioBloqueado: false });
+    if (medios.tieneAudio && par.elementoAudio?.paused) void this.reproducirAudio(par);
+  }
+
+  async reproducirAudio(par) {
+    const elemento = par.elementoAudio;
+    const medio = this.app.mediosRemotos.find(item => item.id === par.id);
+    if (!elemento || !medio?.tieneAudio) return;
+    try {
+      await elemento.play();
+      if (this.seguro(par)) medio.audioBloqueado = false;
+    } catch (error) {
+      if (this.seguro(par) && error.name === "NotAllowedError" && elemento.paused) {
+        medio.audioBloqueado = true;
+      }
+    }
   }
 
   quitarPar(id) {
@@ -289,8 +310,12 @@ class LlamadaSala {
 export default {
   iniciarLlamada() {
     if (llamada || !this.usuario) return;
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-      this.mensajeLlamada = "Para usar audio y video, abre Órbita en un navegador compatible mediante HTTPS o localhost.";
+    if (!window.isSecureContext) {
+      this.mensajeLlamada = "Esta conexión usa HTTP. Abre Órbita mediante HTTPS para activar el micrófono y la cámara.";
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+      this.mensajeLlamada = "Este navegador no admite la llamada. Abre Órbita en otro navegador para usar el micrófono y la cámara.";
       return;
     }
     const socket = orbitaApi.ws;
@@ -334,6 +359,7 @@ export default {
   },
 
   alternarMic() {
+    this.reproducirAudiosPendientes();
     return llamada?.alternarPista("audio");
   },
 
@@ -346,17 +372,20 @@ export default {
     if (elemento.srcObject !== flujo) elemento.srcObject = flujo;
   },
 
-  async reproducirMedioRemoto(elemento, id) {
+  conectarMedioRemoto(elemento, id, tipo) {
     const par = llamada?.pares.get(id);
     if (!par) return;
-    if (elemento.srcObject !== par.remota) elemento.srcObject = par.remota;
-    const medio = this.mediosRemotos.find(item => item.id === id);
-    if (!medio) return;
-    try {
-      await elemento.play();
-      medio.reproduccionBloqueada = false;
-    } catch (error) {
-      if (error.name === "NotAllowedError") medio.reproduccionBloqueada = true;
+    elemento.srcObject = par.remota[tipo];
+    if (tipo === "audio") {
+      par.elementoAudio = elemento;
+      void llamada.reproducirAudio(par);
+    }
+  },
+
+  reproducirAudiosPendientes() {
+    if (!llamada) return;
+    for (const par of llamada.pares.values()) {
+      if (par.elementoAudio?.paused) void llamada.reproducirAudio(par);
     }
   },
 };

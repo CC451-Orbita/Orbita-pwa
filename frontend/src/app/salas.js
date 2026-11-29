@@ -27,12 +27,31 @@ export default {
       this.fechaProgramadaInput = "";
       await this.ingresarASala(s.codigo);
     } catch (err) {
-      alert("Error al crear la sala: " + err.message);
+      this.mostrarAviso(`No se pudo crear la sala. ${err.message}`, "error");
+    }
+  },
+
+  async abrirEnlaceCompartido() {
+    const fragmento = window.location.hash;
+    const codigo = fragmento.slice(1).toUpperCase();
+    if (!/^ORB-[A-Z0-9]{4,12}$/.test(codigo) || this.$store.conexion.sinConexion) return;
+    if (!this.usuario) {
+      this.modoAuth = "login";
+      this.navegarA("auth");
+      return;
+    }
+    if (await this.ingresarASala(codigo) && window.location.hash === fragmento) {
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, "", pathname + search);
     }
   },
 
   async ingresarASala(codigo) {
     if (!this.permitirAccesoConConexion()) return;
+    if (!codigo) {
+      this.mostrarAviso("Escribe el código de la sala.", "error");
+      return;
+    }
     if (!this.usuario) {
       this.navegarA("auth");
       return;
@@ -44,8 +63,9 @@ export default {
       await this.cargarSpeechParaSalaActual();
       orbitaApi.conectarWs(s.codigo, (tipo, datos) => this.procesarEventoWs(tipo, datos));
       this.navegarA("espera");
+      return true;
     } catch (err) {
-      alert("No fue posible ingresar a la sala: " + err.message);
+      this.mostrarAviso(`No se pudo ingresar a la sala. ${err.message}`, "error");
     }
   },
 
@@ -56,7 +76,7 @@ export default {
       this.nuevoTemaInput = "";
       this.mostrarAgregarTema = false;
     } catch (err) {
-      alert("Error al agregar tema: " + err.message);
+      this.mostrarAviso(`No se pudo añadir el tema. ${err.message}`, "error");
     }
   },
 
@@ -71,7 +91,7 @@ export default {
 
   async invitarParticipanteSeleccionado(participante) {
     if (!this.esAnfitrion()) {
-      alert("Solo los anfitriones de la sala pueden invitar a participar.");
+      this.mostrarAviso("Solo el anfitrión de la sala puede invitar a participar.", "error");
       return;
     }
     try {
@@ -82,9 +102,9 @@ export default {
         tema
       );
       this.fichaParticipante = null;
-      alert(`Invitación privada enviada a ${participante.nombre}.`);
+      this.mostrarAviso(`Invitación privada enviada a ${participante.nombre}.`);
     } catch (e) {
-      alert("Error al enviar invitación: " + e.message);
+      this.mostrarAviso(`No se pudo enviar la invitación. ${e.message}`, "error");
     }
   },
 

@@ -30,7 +30,7 @@ export default {
       this.mostrarModalGuardarEnlace = false;
       await this.cargarMisReuniones();
     } catch (e) {
-      alert("Error al guardar enlace: " + e.message);
+      this.mostrarAviso(`No se pudo guardar el enlace. ${e.message}`, "error");
     }
   },
 
@@ -90,9 +90,9 @@ export default {
       if (this.reunionSeleccionadaPlan) {
         this.reunionSeleccionadaPlan.speech_planificado = this.speechPlanTexto;
       }
-      alert("Speech y notas guardadas para esta reunión.");
+      this.mostrarAviso("Speech y notas guardadas para esta reunión.");
     } catch (e) {
-      alert("Error al guardar speech: " + e.message);
+      this.mostrarAviso(`No se pudo guardar el speech. ${e.message}`, "error");
     } finally {
       this.guardandoSpeech = false;
     }
@@ -115,13 +115,12 @@ export default {
   },
 
   copiarCodigoReunion(codigo) {
-    navigator.clipboard.writeText(codigo);
-    alert(`Código ${codigo} copiado al portapapeles.`);
+    return this.copiarConAviso(codigo, "Código de sala copiado.");
   },
 
   copiarEnlaceReunion(codigo) {
-    const url = `${window.location.origin}/#${codigo}`;
-    navigator.clipboard.writeText(url);
-    alert(`Enlace de reunión copiado al portapapeles:\n${url}`);
+    const url = new URL("/", window.location.origin);
+    url.hash = codigo;
+    return this.copiarConAviso(url.href, "Enlace de la reunión copiado.");
   },
 };

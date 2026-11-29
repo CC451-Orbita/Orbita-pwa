@@ -35,6 +35,24 @@ Los botones de micrófono y cámara activan cada dispositivo por separado. La ll
 
 En redes distintas puede hacer falta un servidor TURN. Configura `ORBITA_TURN_URLS` (URLs separadas por comas) y `ORBITA_TURN_SECRET` en el servidor para emitir credenciales temporales compatibles con coturn. El navegador consulta `/api/rtc/ice` con su sesión. Para configurar STUN, define `VITE_WEBRTC_STUN_URLS` en el entorno al compilar o en `frontend/.env.local`.
 
+#### Probar por HTTPS desde un teléfono
+
+Con la interfaz compilada y `cloudflared` instalado, inicia una instancia de prueba desde la raíz del repositorio.
+
+```bash
+ORBITA_DB_PATH="$(mktemp /tmp/orbita-https-XXXXXXXX.db)" \
+  .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001 \
+  --proxy-headers --forwarded-allow-ips 127.0.0.1
+```
+
+En otra terminal, abre un [túnel temporal de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8001
+```
+
+Abre la URL `https://…trycloudflare.com` en ambos dispositivos, inicia sesión con dos cuentas de prueba y comparte el código de la sala. La URL da acceso a la instancia de prueba desde Internet mientras el túnel esté activo. Ciérralo con Ctrl+C al terminar.
+
 ## Pruebas
 
 Instala `pytest` y `httpx` en el entorno virtual. Ejecuta `ORBITA_DB_PATH="$(mktemp /tmp/orbita-pruebas-XXXXXXXX.db)" python -m pytest backend/tests` para usar una base temporal. La suite utiliza respuestas de Gemini simuladas.

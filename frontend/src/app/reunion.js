@@ -6,6 +6,25 @@ import { SistemaSolar } from "../sistema-solar.js";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
+const enumerarPersonas = new Intl.ListFormat("es", { type: "conjunction" });
+let audioTurno;
+let ultimoTono = -Infinity;
+
+function sonarTurno() {
+  if (audioTurno?.state !== "running" || audioTurno.currentTime - ultimoTono < 0.3) return;
+  const ahora = audioTurno.currentTime;
+  ultimoTono = ahora;
+  const tono = audioTurno.createOscillator();
+  const volumen = audioTurno.createGain();
+  tono.frequency.value = 660;
+  tono.connect(volumen).connect(audioTurno.destination);
+  volumen.gain.setValueAtTime(0, ahora);
+  volumen.gain.linearRampToValueAtTime(0.04, ahora + 0.015);
+  volumen.gain.linearRampToValueAtTime(0, ahora + 0.18);
+  tono.start(ahora);
+  tono.stop(ahora + 0.18);
+}
+
 export default {
   /** Acta en HTML a partir del Markdown generado. */
   minutaHtml() {
@@ -57,7 +76,6 @@ export default {
     if (tipo === "sala_actualizada") {
       if (this.salaActual?.codigo === datos.codigo) {
         this.salaActual = datos;
-        this.manoLevantada = datos.participantes[this.usuario?.id]?.mano_levantada ?? false;
         this.actualizarRadar();
       }
     } else if (tipo === "participante_ingreso") {
@@ -114,10 +132,13 @@ export default {
         }
       }
     } else if (tipo === "estado_mano") {
-      if (this.salaActual && this.salaActual.participantes[datos.user_id]) {
-        this.salaActual.participantes[datos.user_id].mano_levantada = datos.mano_levantada;
-        if (datos.user_id === this.usuario?.id) this.manoLevantada = datos.mano_levantada;
-        this.actualizarRadar();
+      const participante = this.salaActual?.participantes[datos.user_id];
+      if (!participante) return;
+      const nuevaSolicitud = datos.mano_levantada && !participante.mano_levantada;
+      participante.mano_levantada = datos.mano_levantada;
+      this.actualizarRadar();
+      if (nuevaSolicitud && datos.user_id !== this.usuario?.id && this.vista === "reunion" && !this.bajaEstimulacion) {
+        sonarTurno();
       }
     }
   },
@@ -126,12 +147,39 @@ export default {
     orbitaApi.enviarWs("alternar_mano", {});
   },
 
+  manoLevantada() {
+    return this.salaActual?.participantes[this.usuario?.id]?.mano_levantada ?? false;
+  },
+
+  mensajeTurnos() {
+    const personas = Object.values(this.salaActual?.participantes || {}).filter(p => p.mano_levantada);
+    if (!personas.length) return "";
+    if (personas.length === 1) {
+      const [persona] = personas;
+      return persona.id === this.usuario?.id ? "Pediste la palabra." : `${persona.nombre} pide la palabra.`;
+    }
+    return `${enumerarPersonas.format(personas.map(p => p.nombre))} piden la palabra.`;
+  },
+
+  entrarAReunion() {
+    if (!this.permitirAccesoConConexion()) return;
+    try {
+      if (window.AudioContext) {
+        audioTurno ??= new AudioContext();
+        void audioTurno.resume().catch(() => {});
+      }
+    } catch {
+      // El indicador visual sigue disponible sin Web Audio.
+    }
+    this.navegarA("reunion");
+  },
+
   async avanzarTema() {
     if (!this.salaActual) return;
     try {
       await orbitaApi.avanzarSiguienteTema(this.salaActual.codigo);
     } catch (err) {
-      alert("Error al avanzar tema: " + err.message);
+      this.mostrarAviso(`No se pudo avanzar al siguiente tema. ${err.message}`, "error");
     }
   },
 
@@ -154,12 +202,7 @@ export default {
     }
   },
 
-  async copiarMinuta() {
-    try {
-      await navigator.clipboard.writeText(this.minutaGeneradaMarkdown);
-      alert("Acta copiada.");
-    } catch {
-      alert("No se pudo copiar el acta. Puedes seleccionar el texto y copiarlo con el teclado.");
-    }
+  copiarMinuta() {
+    return this.copiarConAviso(this.minutaGeneradaMarkdown, "Acta copiada.");
   },
 };
