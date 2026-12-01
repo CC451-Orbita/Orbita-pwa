@@ -27,7 +27,7 @@ from .room_manager import SalaCerrada, room_manager
 from .llm_service import llm_service
 from .llamada import llamadas, servidores_turn
 from .cierre import RevisionActa, generar_acta, obtener_devolucion, revisar_acta, ver_acta
-from .transcripcion import router as router_transcripcion
+from .transcripcion import esperar_cierre_transcripcion, router as router_transcripcion
 from .sesion import (
     COOKIE_SESION, buscar_sesion, huella_token, iniciar_sesion, revocar_sesion,
     usuario_autenticado, validar_origen,
@@ -347,6 +347,7 @@ def asistir_speech_preparacion(datos: SpeechAssistRequest):
 @app.post("/api/salas/{codigo}/cerrar")
 async def cerrar_reunion(codigo: str, usuario: UsuarioActual):
     sala = sala_autorizada(codigo, usuario, anfitrion=True)
+    await esperar_cierre_transcripcion(sala.codigo)
     if room_manager.cerrar_sala(sala.codigo):
         await room_manager.emitir_evento(sala.codigo, "reunion_cerrada", {"codigo": sala.codigo})
     return {"cerrada": True}
@@ -418,7 +419,8 @@ async def difundir_orbitas(codigo: str, sala: RoomState):
 async def websocket_sala(websocket: WebSocket, codigo: str):
     codigo = codigo.upper()
     origen = websocket.headers.get("origin")
-    protocolo = "https" if websocket.url.scheme == "wss" else "http"
+    proto_proxy = websocket.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    protocolo = "https" if (websocket.url.scheme == "wss" or proto_proxy == "https") else "http"
     if origen and origen != f"{protocolo}://{websocket.url.netloc}":
         await websocket.close(code=1008)
         return
@@ -455,6 +457,8 @@ async def websocket_sala(websocket: WebSocket, codigo: str):
             if not isinstance(datos, dict) or not isinstance(datos.get("tipo"), str):
                 continue
             tipo = datos["tipo"]
+            if tipo == "ping":
+                continue
             if tipo.startswith("rtc_"):
                 await llamadas.procesar(codigo, usuario.id, websocket, tipo, datos.get("datos"))
             elif tipo == "alternar_mano":

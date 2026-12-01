@@ -56,6 +56,7 @@ export default () => ({
   pestañaLateral: "chat", // 'chat', 'agente', 'agenda'
   pestañaCentro: "radar", // 'radar' o 'aportes'
   aporteDesplegadoId: null, // ID del aporte expandido
+  subtitulosAbiertos: false,
 
   // Chat grupal
   mensajeChatInput: "",

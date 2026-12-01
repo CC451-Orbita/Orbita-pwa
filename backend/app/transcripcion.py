@@ -27,7 +27,46 @@ UsuarioVoz = Annotated[UserProfile, Depends(usuario_autenticado)]
 MUESTREO = 16_000
 MAX_AUDIO = MUESTREO * 7 * 2 + 1024
 EN_CURSO: set[str] = set()
+EN_CURSO_SALA: dict[str, int] = {}
+CIERRES_PENDIENTES: set[str] = set()
+EVENTOS_SALA: dict[str, asyncio.Event] = {}
 ULTIMO_ENVIO: dict[str, float] = {}
+
+
+def _registrar_en_curso(codigo: str):
+    EN_CURSO_SALA[codigo] = EN_CURSO_SALA.get(codigo, 0) + 1
+    evento = EVENTOS_SALA.get(codigo)
+    if evento:
+        evento.clear()
+
+
+def _liberar_en_curso(codigo: str):
+    restantes = EN_CURSO_SALA.get(codigo, 0) - 1
+    if restantes <= 0:
+        EN_CURSO_SALA.pop(codigo, None)
+        evento = EVENTOS_SALA.get(codigo)
+        if evento:
+            evento.set()
+    else:
+        EN_CURSO_SALA[codigo] = restantes
+
+
+async def esperar_cierre_transcripcion(codigo: str, timeout: float = 10.0):
+    """Bloquea nuevos fragmentos y espera a que concluyan los ya recibidos para esa sala."""
+    CIERRES_PENDIENTES.add(codigo)
+    try:
+        if EN_CURSO_SALA.get(codigo, 0) <= 0:
+            return
+        evento = EVENTOS_SALA.setdefault(codigo, asyncio.Event())
+        if EN_CURSO_SALA.get(codigo, 0) <= 0:
+            return
+        try:
+            await asyncio.wait_for(evento.wait(), timeout=timeout)
+        except asyncio.TimeoutError:
+            logger.warning("Cierre de sala %s tras agotar espera de transcripción en curso.", codigo)
+    finally:
+        EVENTOS_SALA.pop(codigo, None)
+        CIERRES_PENDIENTES.discard(codigo)
 
 
 class PermisoVoz(BaseModel):
@@ -121,7 +160,7 @@ async def leer_wav(solicitud: Request) -> tuple[bytes, float]:
     return bytes(datos), muestras / MUESTREO
 
 
-async def transcribir_audio(audio: bytes) -> str:
+async def transcribir_audio(audio: bytes, contexto: str = "") -> str:
     cliente = llm_service.client
     if cliente is None:
         raise HTTPException(status_code=503, detail="La transcripción requiere configurar Gemini en el servidor.")
@@ -131,6 +170,11 @@ async def transcribir_audio(audio: bytes) -> str:
         "No agregues nombres, comentarios, marcas de tiempo ni resúmenes. "
         "Si no hay palabras claras, devuelve texto vacío."
     )
+    if contexto:
+        instruccion += (
+            f" Contexto inmediatamente anterior (no lo repitas en la salida, úsalo solo para continuidad y ortografía): "
+            f"«{contexto[-180:]}»."
+        )
     try:
         respuesta = await asyncio.wait_for(
             cliente.aio.models.generate_content(
@@ -169,6 +213,8 @@ async def recibir_segmento(
     inicio_ms: Annotated[int, Header(alias="X-Orbita-Inicio-Ms", ge=0, le=100_000_000_000_000)],
 ) -> ResultadoSegmento:
     sala = verificar_miembro(room_manager.obtener_sala(codigo), usuario)
+    if sala.codigo in CIERRES_PENDIENTES:
+        raise HTTPException(status_code=409, detail="La reunión está cerrándose.")
     autorizacion = verificar_permiso(sala, usuario)
     id_segmento = f"{usuario.id}:{id_envio}"
     if anterior := buscar_segmento(sala, id_segmento):
@@ -182,12 +228,14 @@ async def recibir_segmento(
             ULTIMO_ENVIO.pop(anterior_id, None)
     ULTIMO_ENVIO[usuario.id] = marca
     EN_CURSO.add(usuario.id)
+    _registrar_en_curso(sala.codigo)
     recibido = time.time()
     try:
         sala = verificar_miembro(room_manager.obtener_sala(codigo), usuario)
         if verificar_permiso(sala, usuario) != autorizacion:
             raise HTTPException(status_code=409, detail="Cambió la autorización para transcribir este fragmento.")
-        texto = await transcribir_audio(audio)
+        contexto = " ".join(seg.texto for seg in sala.voz_segmentos[-2:]).strip()
+        texto = await transcribir_audio(audio, contexto=contexto)
         with room_manager._editar_sala(codigo) as (guardada, _):
             sala = verificar_miembro(guardada, usuario)
             if verificar_permiso(sala, usuario) != autorizacion:
@@ -218,4 +266,5 @@ async def recibir_segmento(
         })
         return ResultadoSegmento(segmento=segmento)
     finally:
+        _liberar_en_curso(sala.codigo)
         EN_CURSO.discard(usuario.id)

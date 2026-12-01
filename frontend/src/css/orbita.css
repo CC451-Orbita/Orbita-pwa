@@ -485,17 +485,58 @@ body.alto-contraste .selector-registro select {
   pointer-events: none;
 }
 
-/* Alto de la ventana menos la barra superior (3.5rem) y el margen del contenedor.
-   section.sala-reunion gana a la clase flex-1, que si no estiraría la sala a su contenido */
+/* Alto de la sala: en escritorio ocupa toda la pantalla disponible;
+   los controles y subtítulos flotan sobre la órbita sin comprimir los paneles */
 section.sala-reunion {
+  position: relative;
   flex: none;
-  height: calc(100vh - 3.5rem - 3rem);
+  min-height: calc(100dvh - 3.5rem - 2rem);
   min-width: 0;
 }
 
 .paneles-reunion {
   overflow: hidden;
   min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  section.sala-reunion {
+    height: calc(100dvh - 3.5rem - 2rem);
+  }
+
+  .paneles-reunion {
+    flex: 1 1 0%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .panel-reunion-centro {
+    min-height: 0;
+    height: 100%;
+    padding-bottom: 4.75rem;
+  }
+
+  .panel-reunion-lateral {
+    min-height: 0;
+    height: 100%;
+  }
+
+  .controles-reunion.controles-sobre-orbita-con-lateral,
+  .controles-reunion.controles-sobre-orbita-sin-lateral {
+    position: absolute;
+    bottom: .75rem;
+    z-index: 20;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+
+  .controles-reunion.controles-sobre-orbita-con-lateral {
+    left: calc(100% / 3);
+  }
+
+  .controles-reunion.controles-sobre-orbita-sin-lateral {
+    left: 50%;
+  }
 }
 
 .panel-reunion-lateral {
@@ -919,8 +960,12 @@ summary.boton::-webkit-details-marker {
     overflow: visible;
   }
 
+  .panel-reunion-centro {
+    min-height: clamp(19rem, 52dvh, 30rem);
+  }
+
   .panel-reunion-lateral {
-    height: clamp(20rem, 56dvh, 40rem);
+    height: clamp(22rem, 58dvh, 40rem);
   }
 
   .panel-reunion-lateral input {

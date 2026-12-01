@@ -102,16 +102,25 @@ class Llamadas:
 
 
 def servidores_turn(usuario_id: str) -> list[dict]:
+    servidores: list[dict] = []
+    stun_env = os.getenv("ORBITA_STUN_URLS", "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302")
+    stuns = [
+        url.strip() for url in stun_env.split(",")
+        if url.strip().startswith("stun:")
+    ]
+    if stuns:
+        servidores.append({"urls": stuns})
+
     urls = [
         url.strip() for url in os.getenv("ORBITA_TURN_URLS", "").split(",")
         if url.strip().startswith(("turn:", "turns:"))
     ]
     secreto = os.getenv("ORBITA_TURN_SECRET", "")
-    if not urls or not secreto:
-        return []
-    usuario_turn = f"{int(time.time()) + 8 * 60 * 60}:{usuario_id}"
-    firma = hmac.new(secreto.encode(), usuario_turn.encode(), hashlib.sha1).digest()
-    return [{"urls": urls, "username": usuario_turn, "credential": base64.b64encode(firma).decode()}]
+    if urls and secreto:
+        usuario_turn = f"{int(time.time()) + 8 * 60 * 60}:{usuario_id}"
+        firma = hmac.new(secreto.encode(), usuario_turn.encode(), hashlib.sha1).digest()
+        servidores.append({"urls": urls, "username": usuario_turn, "credential": base64.b64encode(firma).decode()})
+    return servidores
 
 
 llamadas = Llamadas()

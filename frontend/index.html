@@ -585,7 +585,7 @@ Acuerdos y cierre</textarea>
         </nav>
       </div>
 
-      <div class="paneles-reunion grid gap-3 flex-1" :data-panel="panelReunionMovil"
+      <div class="paneles-reunion grid gap-3 flex-1 min-h-0" :data-panel="panelReunionMovil"
            :class="panelLateralAbierto ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1'">
 
         <!-- Panel central principal -->
@@ -597,7 +597,7 @@ Acuerdos y cierre</textarea>
 
           <!-- Vista 1: sistema solar de la reunión -->
           <div x-show="pestañaCentro === 'radar'" class="w-full h-full flex items-center justify-center relative">
-            <div id="lienzo-orbital" class="w-full max-w-[580px] max-h-full aspect-square flex items-center justify-center"></div>
+            <div id="lienzo-orbital" class="w-full max-w-[680px] max-h-full aspect-square flex items-center justify-center"></div>
 
             <!-- Ficha contextual de participante en radar -->
             <template x-if="fichaParticipante">
@@ -997,67 +997,85 @@ Acuerdos y cierre</textarea>
         </form>
       </dialog>
 
-      <section aria-labelledby="titulo-voz" class="tarjeta-vidrio rounded-xl px-2 py-1.5 sm:p-3 mt-2 grid gap-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <div class="min-w-0">
-            <h3 id="titulo-voz" class="text-sm font-bold">Subtítulos en directo</h3>
-            <p x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente" class="text-xs text-slate-300" role="status"
-               x-text="vozCapturando ? 'Transcribiendo tu micrófono…' : (vozPreparando ? 'Preparando captura…' : (micActivo ? 'Captura en pausa' : 'Micrófono apagado'))"></p>
-          </div>
+      <!-- Subtítulos en directo: panel dinámico colapsable que flota sobre la esquina inferior izquierda en escritorio -->
+      <section aria-labelledby="titulo-voz"
+               class="tarjeta-vidrio rounded-xl px-3 py-2 grid gap-2 mt-2 lg:mt-0 lg:absolute lg:left-3 lg:bottom-[4.75rem] lg:z-30 lg:bg-slate-950/90 lg:shadow-2xl transition-all"
+               :class="subtitulosAbiertos ? 'lg:w-[min(28rem,calc(100%-1.5rem))]' : 'lg:w-auto lg:max-w-md'">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" @click="subtitulosAbiertos = !subtitulosAbiertos"
+                  :aria-expanded="subtitulosAbiertos"
+                  class="min-w-0 flex items-center gap-2 text-left group">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0"
+               :class="subtitulosAbiertos ? '' : 'rotate-180'"></i>
+            <span id="titulo-voz" class="text-sm font-bold whitespace-nowrap">Subtítulos en directo</span>
+            <span x-show="!subtitulosAbiertos && vozAutorizada && !vozCerrada && !vozRetiroPendiente"
+                  class="text-xs text-slate-300 truncate max-w-[12rem]" role="status"
+                  x-text="vozCapturando ? '· Transcribiendo…' : (vozPreparando ? '· Preparando…' : (micActivo ? '· En pausa' : '· Micrófono apagado'))"></span>
+            <span x-show="!subtitulosAbiertos && vozSegmentos.length && !vozCapturando"
+                  class="text-xs text-sky-300 font-semibold whitespace-nowrap"
+                  x-text="`(${vozSegmentos.length})`"></span>
+          </button>
           <button type="button" class="boton boton-secundario boton-compacto" @click="cambiarAutorizacionVoz()"
                   x-show="vozHabilitada && !vozCerrada" :disabled="vozCambiandoPermiso"
                   :aria-describedby="vozAutorizada ? null : 'detalle-permiso-voz'"
                   x-text="vozAutorizada ? 'Retirar permiso' : 'Autorizar voz'"></button>
         </div>
-        <p id="detalle-permiso-voz" x-show="vozHabilitada && !vozCerrada && !vozAutorizada" class="text-xs text-slate-300">
-          Gemini recibe fragmentos de tu micrófono. El texto se guarda en la sala y se usa en el agente y el cierre.
-        </p>
 
-        <p x-show="vozCargando" class="text-xs text-slate-300" role="status">Comprobando la disponibilidad de los subtítulos…</p>
-        <p x-show="vozHabilitada === false && !vozCerrada" class="text-xs text-slate-300">
-          Para activar la transcripción, el servidor tiene que configurar Gemini.
-        </p>
-        <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="prepararCapturaVoz()"
-                x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente && micActivo && !vozCapturando && !vozPreparando">
-          Reanudar captura
-        </button>
-        <p x-show="vozRetiroPendiente" class="text-xs text-slate-300" role="status">
-          Se detuvo la captura mientras el servidor confirma el retiro de la autorización.
-        </p>
-        <p x-show="vozError" class="text-xs text-rose-300" role="alert" x-text="vozError"></p>
-        <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="cargarEstadoVoz()"
-                x-show="vozError && vozHabilitada === null && !vozCargando">Volver a comprobar subtítulos</button>
-        <p x-show="vozOmisiones" class="text-xs text-slate-300" role="status">
-          Algunos fragmentos de voz quedaron sin transcribir.
-        </p>
-        <div x-ref="registroVoz" tabindex="0" role="log" aria-label="Subtítulos de la sala" aria-relevant="additions"
-             x-show="vozSegmentos.length" class="max-h-24 sm:max-h-36 overflow-y-auto rounded-lg border border-slate-700 px-2 py-1.5">
-          <ol class="grid gap-2 text-xs">
-            <template x-for="segmento in vozSegmentos" :key="segmento.id">
-              <li class="break-words">
-                <span class="font-mono text-slate-400" x-text="marcaVoz(segmento.inicio_ms)"></span>
-                <strong class="text-sky-300 ml-1" x-text="segmento.nombre"></strong>
-                <p class="text-slate-100" x-text="segmento.texto"></p>
-              </li>
-            </template>
-          </ol>
+        <div x-show="subtitulosAbiertos || vozError" x-transition class="grid gap-1.5">
+          <p x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente" class="text-xs text-slate-300" role="status"
+             x-text="vozCapturando ? 'Transcribiendo tu micrófono…' : (vozPreparando ? 'Preparando captura…' : (micActivo ? 'Captura en pausa' : 'Micrófono apagado'))"></p>
+          <p id="detalle-permiso-voz" x-show="vozHabilitada && !vozCerrada && !vozAutorizada" class="text-xs text-slate-300">
+            Gemini recibe fragmentos de tu micrófono. El texto se guarda en la sala y se usa en el agente y el cierre.
+          </p>
+
+          <p x-show="vozCargando" class="text-xs text-slate-300" role="status">Comprobando la disponibilidad de los subtítulos…</p>
+          <p x-show="vozHabilitada === false && !vozCerrada" class="text-xs text-slate-300">
+            Para activar la transcripción, el servidor tiene que configurar Gemini.
+          </p>
+          <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="prepararCapturaVoz()"
+                  x-show="vozAutorizada && !vozCerrada && !vozRetiroPendiente && micActivo && !vozCapturando && !vozPreparando">
+            Reanudar captura
+          </button>
+          <p x-show="vozRetiroPendiente" class="text-xs text-slate-300" role="status">
+            Se detuvo la captura mientras el servidor confirma el retiro de la autorización.
+          </p>
+          <p x-show="vozError" class="text-xs text-rose-300" role="alert" x-text="vozError"></p>
+          <button type="button" class="boton boton-secundario boton-compacto justify-self-start" @click="cargarEstadoVoz()"
+                  x-show="vozError && vozHabilitada === null && !vozCargando">Volver a comprobar subtítulos</button>
+          <p x-show="vozOmisiones" class="text-xs text-slate-300" role="status">
+            Algunos fragmentos de voz quedaron sin transcribir.
+          </p>
+          <div x-ref="registroVoz" tabindex="0" role="log" aria-label="Subtítulos de la sala" aria-relevant="additions"
+               x-show="vozSegmentos.length" class="max-h-36 sm:max-h-44 overflow-y-auto rounded-lg border border-slate-700 px-2.5 py-2">
+            <ol class="grid gap-2 text-xs">
+              <template x-for="segmento in vozSegmentos" :key="segmento.id">
+                <li class="break-words">
+                  <span class="font-mono text-slate-400" x-text="marcaVoz(segmento.inicio_ms)"></span>
+                  <strong class="text-sky-300 ml-1" x-text="segmento.nombre"></strong>
+                  <p class="text-slate-100" x-text="segmento.texto"></p>
+                </li>
+              </template>
+            </ol>
+          </div>
         </div>
       </section>
 
-      <section class="grid gap-2 py-2" aria-label="Audio y video de la reunión"
+      <!-- Audio y video de la reunión: flota en la esquina superior izquierda de la órbita en escritorio -->
+      <section class="tarjeta-vidrio rounded-xl p-2.5 grid gap-2 mt-2 lg:mt-0 lg:absolute lg:left-3 lg:top-14 lg:z-20 lg:max-w-sm lg:bg-slate-950/85"
+               aria-label="Audio y video de la reunión"
                x-show="estadoLlamada || mensajeLlamada || camActiva || mediosRemotos.length"
                x-cloak>
-        <p class="text-xs text-slate-400" role="status" x-show="estadoLlamada" x-text="estadoLlamada"></p>
+        <p class="text-xs text-slate-300" role="status" x-show="estadoLlamada" x-text="estadoLlamada"></p>
         <p class="text-xs text-red-300" role="alert" x-show="mensajeLlamada" x-text="mensajeLlamada"></p>
         <div x-show="mediosRemotos.some(medio => medio.tieneAudio && medio.audioBloqueado)"
              class="flex flex-wrap items-center gap-2">
-          <p class="text-sm text-slate-300">El navegador bloqueó la reproducción automática del audio.</p>
+          <p class="text-xs text-slate-300">El navegador bloqueó la reproducción automática del audio.</p>
           <button type="button" class="boton boton-secundario boton-compacto" @click="reproducirAudiosPendientes()">
             Activar audio de la llamada
           </button>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <figure x-show="camActiva" class="w-36 max-w-full">
+        <div class="flex flex-wrap gap-2" x-show="camActiva || mediosRemotos.some(m => m.tieneVideo)">
+          <figure x-show="camActiva" class="w-28 sm:w-32 max-w-full">
             <video autoplay muted playsinline aria-label="Vista previa de tu cámara"
                    class="aspect-video w-full rounded-lg bg-slate-950 object-cover"
                    x-effect="mostrarVistaPrevia($el, camActiva)"></video>
@@ -1066,7 +1084,7 @@ Acuerdos y cierre</textarea>
           <template x-for="medio in mediosRemotos" :key="medio.id">
             <div class="contents">
               <audio x-init="conectarMedioRemoto($el, medio.id, 'audio')"></audio>
-              <figure x-show="medio.tieneVideo" class="w-36 max-w-full">
+              <figure x-show="medio.tieneVideo" class="w-28 sm:w-32 max-w-full">
                 <video autoplay muted playsinline
                        :aria-label="`Cámara de ${salaActual?.participantes?.[medio.id]?.nombre || 'Participante'}`"
                        class="aspect-video w-full rounded-lg bg-slate-950 object-cover"
@@ -1080,7 +1098,8 @@ Acuerdos y cierre</textarea>
       </section>
 
       <!-- Barra de controles de la llamada -->
-      <div class="controles-reunion" role="toolbar" aria-label="Controles de la reunión">
+      <div class="controles-reunion" role="toolbar" aria-label="Controles de la reunión"
+           :class="panelLateralAbierto ? 'controles-sobre-orbita-con-lateral' : 'controles-sobre-orbita-sin-lateral'">
         <button type="button" class="control-llamada" :class="micActivo ? '' : 'apagado'"
                 :aria-pressed="micActivo" @click="alternarMic()"
                 :disabled="!llamadaDisponible || activandoMic" aria-label="Micrófono" title="Micrófono">

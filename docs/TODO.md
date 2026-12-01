@@ -4,8 +4,7 @@ Tareas conocidas que faltan para completar la app. Al terminar una, se borra de 
 
 ## Transcripción
 
-- **Coordinar los últimos fragmentos con el cierre.** El cierre conserva los subtítulos ya procesados. Incorporar una espera coordinada para los fragmentos en curso antes de congelar el registro.
-- **Evaluar la precisión de la transcripción en español.** Comparar grabaciones de prueba con los fragmentos que llegan a Gemini y el texto producido. Medir errores debidos a ruido, cortes de palabras y falta de contexto. Según el resultado, probar ajustes de captura o segmentación, contexto entre fragmentos o un modelo de voz distinto.
+- **Evaluar la precisión de la transcripción en español.** Comparar grabaciones de prueba con los fragmentos que llegan a Gemini y el texto producido (ya se envía contexto de los últimos fragmentos). Medir errores debidos a ruido, cortes de palabras y el resultado en entorno real para ajustar captura, segmentación o modelo de voz si hace falta.
 
 ## Entrega final
 

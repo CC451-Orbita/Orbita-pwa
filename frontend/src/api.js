@@ -298,6 +298,14 @@ class OrbitaApiClient {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     this.ws = new WebSocket(`${proto}//${window.location.host}/ws/sala/${codigo}`);
 
+    this.ws.onopen = () => {
+      this._iniciarPingWs();
+    };
+
+    this.ws.onclose = () => {
+      this._detenerPingWs();
+    };
+
     this.ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
@@ -308,8 +316,27 @@ class OrbitaApiClient {
     };
   }
 
+  _iniciarPingWs() {
+    this._detenerPingWs();
+    this._pingWs = setInterval(() => {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ tipo: "ping" }));
+      }
+    }, 25_000);
+  }
+
+  _detenerPingWs() {
+    if (this._pingWs) {
+      clearInterval(this._pingWs);
+      this._pingWs = null;
+    }
+  }
+
   desconectarWs() {
+    this._detenerPingWs();
     if (this.ws) {
+      this.ws.onopen = null;
+      this.ws.onclose = null;
       this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
