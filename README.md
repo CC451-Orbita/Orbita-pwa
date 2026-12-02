@@ -2,6 +2,8 @@
 
 Aplicación web de CC451 (Interacción Humano Computador, UNI) para participar en reuniones y revisar lo conversado. FastAPI sirve la interfaz, sincroniza las salas por WebSocket y usa SQLite (`orbita.db`) para conservar la agenda, el chat, los aportes, la transcripción y los resultados del cierre. La presencia y las manos levantadas se mantienen mientras dura cada conexión.
 
+- **Aplicación en línea (Render):** <https://orbita-reuniones-equilibradas.onrender.com>
+
 ## Ejecutar en local
 
 Desde la raíz del repositorio, con Python 3.10 o posterior y Node.js 20.19 o una versión desde la 22.12, instala las dependencias y prepara la configuración.

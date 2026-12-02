@@ -3,7 +3,8 @@
 **Curso:** CC451 Interacción Humano Computador  
 **Proyecto:** Órbita — plataforma web progresiva (PWA) para equilibrar la participación en reuniones  
 **Licencia:** [MIT](../../LICENSE)  
-**Repositorio:** <https://github.com/CC451-Orbita/Orbita-pwa>
+**Repositorio:** <https://github.com/CC451-Orbita/Orbita-pwa>  
+**Aplicación en línea:** <https://orbita-reuniones-equilibradas.onrender.com>
 
 ---
 
