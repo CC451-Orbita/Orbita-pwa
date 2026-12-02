@@ -158,7 +158,7 @@ export default {
         texto,
         puntos_clave: this.formatoAporteBorrador.puntos_clave,
         impacto_estimado: this.formatoAporteBorrador.impacto,
-        anonimo: false,
+        anonimo: !!this.formatoAporteBorrador.anonimo,
         duracion_segundos: 8.0
       });
 
