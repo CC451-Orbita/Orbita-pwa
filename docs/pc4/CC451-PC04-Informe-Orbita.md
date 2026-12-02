@@ -13,6 +13,8 @@
 
 | Elemento solicitado | Dónde se encuentra en el repositorio |
 |---|---|
+| Repositorio en GitHub | <https://github.com/CC451-Orbita/Orbita-pwa> |
+| Aplicación desplegada | <https://orbita-reuniones-equilibradas.onrender.com> |
 | Código fuente completo | [`backend/app/`](../../backend/app/) y [`frontend/src/`](../../frontend/src/) |
 | Guía rápida y ejecución | [`README.md`](../../README.md) |
 | Guía de instalación | [`docs/INSTALACION.md`](../INSTALACION.md) |
@@ -102,4 +104,5 @@ El script [`backend/app/seed.py`](../../backend/app/seed.py) crea tres cuentas d
 ## 6. Video de sustentación
 
 - **Enlace al video grupal:** <https://drive.google.com/file/d/1nlIVi4uz4Dwobbx_7KE7682bpYuT-ahm/view>
+- **Repositorio de código:** <https://github.com/CC451-Orbita/Orbita-pwa>
 - **Contenido:** demostración funcional de las pantallas, las seis capacidades obligatorias de la aplicación y el aporte técnico de cada integrante en el repositorio de GitHub.
