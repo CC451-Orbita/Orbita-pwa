@@ -52,12 +52,21 @@ La base completa de historias de usuario (HU-01 a HU-35), requisitos funcionales
 
 ### Evidencia visual (capturas de la aplicación funcionando)
 
-> Antes de exportar este documento al archivo `.zip`, pega aquí las capturas tomadas sobre la versión desplegada en Render o en local:
+1. **Portada:** vista inicial con el sistema solar interactivo de ejemplo y acceso a la cuenta.
 
-1. **Portada y acceso:** vista inicial con el sistema solar de ejemplo y pantalla de inicio de sesión.
-2. **Mis reuniones y sala de espera:** listado de reuniones, creación de sala y preparación de speech.
-3. **Reunión en vivo (escritorio y móvil):** sistema solar a pantalla completa con controles superpuestos, panel lateral (chat / agente) y «Subtítulos en directo» desplegados.
-4. **Cierre y acta:** borrador editable del anfitrión, acta publicada y devolución privada.
+![Portada de Órbita con el sistema solar interactivo](img/01-portada.png)
+
+2. **Mis reuniones:** listado de sesiones registradas, acceso rápido por código (`ORB-DEMO01`) y preparación previa.
+
+![Pantalla Mis reuniones con la sesión de demostración](img/02-mis-reuniones.png)
+
+3. **Reunión en vivo:** sistema solar a pantalla completa, controles superpuestos, panel lateral con el agente confidencial y módulo flotante de «Subtítulos en directo» desplegado sin comprimir los demás módulos.
+
+![Reunión en vivo con órbita, controles superpuestos, agente y subtítulos](img/03-reunion-en-vivo.png)
+
+4. **Cierre y acta:** revisión del borrador de acta con agenda e intervenciones registradas, publicación y acceso a la devolución privada.
+
+![Pantalla de cierre con vista previa del acta y devolución privada](img/04-acta-cierre.png)
 
 ---
 
@@ -98,7 +107,7 @@ El script [`backend/app/seed.py`](../../backend/app/seed.py) crea tres cuentas d
 
 ### Lista final antes de comprimir `CC451-PCL04-Proy-<Nombre_apellido>.zip`
 
-- [ ] Insertar las capturas de pantalla reales en la sección 3 de este documento.
+- [x] Insertar las capturas de pantalla reales en la sección 3 de este documento.
 - [ ] Completar y renombrar `mi-aporte-nombre-apellido.doc` con los datos y aportes personales de cada integrante.
 - [ ] Verificar que el repositorio en GitHub esté actualizado y público o accesible para el docente.
 - [ ] Incluir dentro del `.zip` el documento de entrega, los archivos `mi-aporte-<nombre>-<apellido>.doc` y el enlace al video grupal.

@@ -10,6 +10,9 @@ import json
 import time
 
 from .database import autenticar_usuario_bd, inicializar_bd, obtener_conexion, registrar_usuario_bd
+from .models import AgendaItem, ParticipantState, RoomState
+from .room_manager import room_manager
+from .voz_modelos import SegmentoVoz
 
 USUARIOS_DEMO = [
     ("prueba_anfitrion", "orbita-demo", "Ana Prueba (Anfitriona)", "#f2a93b", "Facilitadora", "voz"),
@@ -35,26 +38,29 @@ def poblar_datos_simulados() -> dict:
     ahora = time.time()
 
     agenda = [
-        {"id": "tema-1", "titulo": "Alineación del prototipo", "orden": 0, "estado": "activa", "duracion_min": 10},
-        {"id": "tema-2", "titulo": "Pruebas de usabilidad", "orden": 1, "estado": "pendiente", "duracion_min": 10},
+        AgendaItem(id="tema-1", titulo="Alineación del prototipo", orden=0),
+        AgendaItem(id="tema-2", titulo="Pruebas de usabilidad", orden=1),
     ]
 
     participantes = {
-        anfitrion["id"]: {
-            "id": anfitrion["id"], "nombre": anfitrion["nombre"], "color": anfitrion["color"],
-            "es_anfitrion": True, "aportes": 1, "segundos_voz": 28.0, "ultimo_aporte": ahora - 60,
-            "conectado": False, "mano_levantada": False, "angulo": 0.0, "radio_orbita": 1.0,
-        },
-        camila["id"]: {
-            "id": camila["id"], "nombre": camila["nombre"], "color": camila["color"],
-            "es_anfitrion": False, "aportes": 2, "segundos_voz": 12.0, "ultimo_aporte": ahora - 30,
-            "conectado": False, "mano_levantada": False, "angulo": 2.09, "radio_orbita": 1.0,
-        },
-        mateo["id"]: {
-            "id": mateo["id"], "nombre": mateo["nombre"], "color": mateo["color"],
-            "es_anfitrion": False, "aportes": 1, "segundos_voz": 18.0, "ultimo_aporte": ahora - 45,
-            "conectado": False, "mano_levantada": False, "angulo": 4.18, "radio_orbita": 1.0,
-        },
+        anfitrion["id"]: ParticipantState(
+            id=anfitrion["id"], nombre=anfitrion["nombre"], color=anfitrion["color"],
+            rol=anfitrion["rol"], canal_preferido=anfitrion["canal_preferido"],
+            es_anfitrion=True, aportes_conteo=1, segundos_habla=28.0, segundos_voz=28.0,
+            conectado=False, ultimo_aporte_ts=ahora - 60,
+        ),
+        camila["id"]: ParticipantState(
+            id=camila["id"], nombre=camila["nombre"], color=camila["color"],
+            rol=camila["rol"], canal_preferido=camila["canal_preferido"],
+            es_anfitrion=False, aportes_conteo=2, segundos_habla=16.0, segundos_voz=12.0,
+            conectado=False, ultimo_aporte_ts=ahora - 30,
+        ),
+        mateo["id"]: ParticipantState(
+            id=mateo["id"], nombre=mateo["nombre"], color=mateo["color"],
+            rol=mateo["rol"], canal_preferido=mateo["canal_preferido"],
+            es_anfitrion=False, aportes_conteo=1, segundos_habla=18.0, segundos_voz=18.0,
+            conectado=False, ultimo_aporte_ts=ahora - 45,
+        ),
     }
 
     transcripcion = [
@@ -73,37 +79,36 @@ def poblar_datos_simulados() -> dict:
     ]
 
     voz_segmentos = [
-        {
-            "id": f"{anfitrion['id']}:demo-1",
-            "autor_id": anfitrion["id"],
-            "nombre": anfitrion["nombre"],
-            "texto": "Revisemos cómo se reparte la palabra antes de pasar al segundo tema.",
-            "inicio_ms": 2000,
-            "fin_ms": 7500,
-            "timestamp": ahora - 120,
-        },
-        {
-            "id": f"{mateo['id']}:demo-2",
-            "autor_id": mateo["id"],
-            "nombre": mateo["nombre"],
-            "texto": "El equilibrio subió porque todos pudimos intervenir por voz o por escrito.",
-            "inicio_ms": 14000,
-            "fin_ms": 20500,
-            "timestamp": ahora - 75,
-        },
+        SegmentoVoz(
+            id=f"{anfitrion['id']}:demo-1",
+            autor_id=anfitrion["id"],
+            nombre=anfitrion["nombre"],
+            texto="Revisemos cómo se reparte la palabra antes de pasar al segundo tema.",
+            inicio_ms=2000,
+            fin_ms=7500,
+            timestamp=ahora - 120,
+        ),
+        SegmentoVoz(
+            id=f"{mateo['id']}:demo-2",
+            autor_id=mateo["id"],
+            nombre=mateo["nombre"],
+            texto="El equilibrio subió porque todos pudimos intervenir por voz o por escrito.",
+            inicio_ms=14000,
+            fin_ms=20500,
+            timestamp=ahora - 75,
+        ),
     ]
 
-    estado_sala = {
-        "codigo": CODIGO_SALA_DEMO,
-        "nombre": "Sesión de demostración Órbita",
-        "anfitrion_id": anfitrion["id"],
-        "anfitrion_nombre": anfitrion["nombre"],
-        "creada_en": ahora - 300,
-        "agenda": agenda,
-        "tema_activo": agenda[0],
-        "participantes": participantes,
-        "transcripcion": transcripcion,
-        "chat_grupal": [
+    sala = RoomState(
+        codigo=CODIGO_SALA_DEMO,
+        nombre="Sesión de demostración Órbita",
+        anfitrion_id=anfitrion["id"],
+        anfitrion_nombre=anfitrion["nombre"],
+        fecha_programada="Sesión demo",
+        agenda=agenda,
+        tema_activo=agenda[0],
+        participantes=participantes,
+        chat_grupal=[
             {
                 "id": "chat-demo-1",
                 "user_id": camila["id"],
@@ -113,13 +118,12 @@ def poblar_datos_simulados() -> dict:
                 "timestamp": ahora - 100,
             }
         ],
-        "voz_segmentos": voz_segmentos,
-        "voz_consentimientos": {},
-        "voz_inicio": ahora - 130,
-        "indice_equilibrio": 88.0,
-        "cerrada": False,
-        "estado": "en_curso",
-    }
+        transcripcion=transcripcion,
+        voz_segmentos=voz_segmentos,
+        voz_inicio=ahora - 130,
+        creado_en=ahora - 300,
+    )
+    room_manager.recalcular_orbitas(sala)
 
     with closing(obtener_conexion()) as conn, conn:
         conn.execute(
@@ -129,12 +133,12 @@ def poblar_datos_simulados() -> dict:
             """,
             (
                 CODIGO_SALA_DEMO,
-                estado_sala["nombre"],
+                sala.nombre,
                 anfitrion["id"],
                 anfitrion["nombre"],
-                "Sesión demo",
-                json.dumps([t["titulo"] for t in agenda]),
-                json.dumps(estado_sala),
+                sala.fecha_programada,
+                json.dumps([t.titulo for t in agenda]),
+                sala.model_dump_json(),
             ),
         )
         for persona in cuentas:
@@ -147,7 +151,7 @@ def poblar_datos_simulados() -> dict:
                     f"demo-{persona['id']}",
                     persona["id"],
                     CODIGO_SALA_DEMO,
-                    estado_sala["nombre"],
+                    sala.nombre,
                     1 if persona["id"] == anfitrion["id"] else 0,
                     "Idea de prueba preparada para la sesión.",
                 ),
