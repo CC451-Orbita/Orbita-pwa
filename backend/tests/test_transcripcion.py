@@ -34,7 +34,7 @@ def cabeceras_audio():
 def test_segmento_procede_del_microfono_autorizado(monkeypatch):
     llamadas = []
 
-    async def transcribir(audio):
+    async def transcribir(audio, contexto=""):
         llamadas.append(audio)
         return "Propongo ensayar el jueves."
 
@@ -99,7 +99,7 @@ def test_revocar_durante_la_transcripcion_descarta_el_resultado(monkeypatch):
         voz = f"{sala}/voz"
         assert cliente.put(f"{voz}/consentimiento", json={"permitir": True}).status_code == 200
 
-        async def transcribir(_):
+        async def transcribir(_, contexto=""):
             with room_manager._editar_sala(codigo) as (sala_guardada, _):
                 sala_guardada.voz_consentimientos.pop(usuario["id"])
             return "Este fragmento no debe aparecer."
