@@ -75,7 +75,7 @@ Instala `pytest` y `httpx` en el entorno virtual. Ejecuta `ORBITA_DB_PATH="$(mkt
 - [Arquitectura de la versión final (modelo C4)](docs/ARQUITECTURA-FINAL.md)
 - [Informe de la PC02](docs/pc2/CC451-PC02-Informe-Orbita.pdf)
 - [Informe de la PC03](docs/CC451-PC03-Informe-Orbita.pdf), con su [guía de instalación](docs/INSTALACION.md) y [arquitectura](docs/ARQUITECTURA.md) para la versión en Node.js
-- [Entrega de la PC04](docs/pc4/CC451-PC04-Informe-Orbita.md) y [plantilla de aporte individual](docs/pc4/mi-aporte-nombre-apellido.doc)
+- [Entrega de la PC04](docs/pc4/CC451-PC04-Informe-Orbita.md) y [video grupal de sustentación](https://drive.google.com/file/d/1nlIVi4uz4Dwobbx_7KE7682bpYuT-ahm/view)
 - [Informe final incluido en el ZIP](docs/final/CC451-PF-Informe-Orbita.pdf)
 - [Arquitectura de la versión estática v1.0](docs/v1.0/ARQUITECTURA.md) y [sus mediciones](docs/v1.0/MEDICIONES.md)
 
