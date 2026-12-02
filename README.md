@@ -15,6 +15,8 @@ test -f .env || cp .env.example .env
 
 Edita `.env` y configura `GEMINI_API_KEY` para probar la transcripción. `GEMINI_MODEL` selecciona el modelo de texto y `GEMINI_AUDIO_MODEL` permite usar otro modelo compatible con audio. Si dejas este último vacío, se usa `GEMINI_MODEL`.
 
+Para usar Groq como proveedor de texto, define `LLM_PROVIDER=groq` y `GROQ_API_KEY` en `.env`. `GROQ_MODEL` permite elegir el modelo (por defecto `llama-3.3-70b-versatile`). Si Groq no responde, Órbita vuelve a Gemini automáticamente. La transcripción de voz siempre usa Gemini.
+
 ```bash
 .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
@@ -68,6 +70,7 @@ Instala `pytest` y `httpx` en el entorno virtual. Ejecuta `ORBITA_DB_PATH="$(mkt
 
 ## Documentación del curso
 
+- [Arquitectura de la versión final (modelo C4)](docs/ARQUITECTURA-FINAL.md)
 - [Informe de la PC02](docs/pc2/CC451-PC02-Informe-Orbita.pdf)
 - [Informe de la PC03](docs/CC451-PC03-Informe-Orbita.pdf), con su [guía de instalación](docs/INSTALACION.md) y [arquitectura](docs/ARQUITECTURA.md) para la versión en Node.js
 - [Informe final incluido en el ZIP](docs/final/CC451-PF-Informe-Orbita.pdf)
