@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mi aporte personal — PC 04 Órbita</title>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.5; margin: 2.5cm; color: #1f2937; }
+    h1 { font-size: 18pt; margin-bottom: 4pt; }
+    h2 { font-size: 13pt; margin-top: 16pt; border-bottom: 1px solid #d1d5db; padding-bottom: 3pt; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8pt; }
+    th, td { border: 1px solid #d1d5db; padding: 6pt 8pt; text-align: left; font-size: 10pt; }
+    th { background-color: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>Aporte personal — Práctica calificada 04 (CC451)</h1>
+  <p><strong>Curso:</strong> CC451 Interacción Humano Computador<br>
+  <strong>Proyecto:</strong> Órbita (PWA para equilibrar la participación en reuniones)<br>
+  <strong>Repositorio:</strong> https://github.com/CC451-Orbita/Orbita-pwa<br>
+  <strong>Estudiante:</strong> [Nombre y Apellido]<br>
+  <strong>Código:</strong> [Código UNI]</p>
+
+  <h2>1. Resumen de mi aporte en esta entrega</h2>
+  <p>[Describe en 3 a 5 líneas qué módulos, pantallas o mejoras implementaste y cómo ayudan a la experiencia del usuario.]</p>
+
+  <h2>2. Módulos y archivos trabajados</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Módulo / Funcionalidad</th>
+        <th>Archivos principales en GitHub</th>
+        <th>Descripción breve de lo realizado</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>[Ejemplo: Subtítulos en directo y cierre]</td>
+        <td><code>backend/app/transcripcion.py</code>, <code>frontend/index.html</code></td>
+        <td>[Qué cambiaste o probaste]</td>
+      </tr>
+      <tr>
+        <td>[Ejemplo: Despliegue Docker / PWA]</td>
+        <td><code>Dockerfile</code>, <code>render.yaml</code></td>
+        <td>[Qué cambiaste o probaste]</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3. Evidencia en GitHub</h2>
+  <ul>
+    <li><strong>Usuario de GitHub:</strong> @[tu-usuario]</li>
+    <li><strong>Commits principales:</strong> [Pega aquí los hash o enlaces de tus commits en main]</li>
+  </ul>
+
+  <h2>4. Parte presentada en el video grupal</h2>
+  <p><strong>Minuto asignado (máximo 3 minutos):</strong> [Ejemplo: 0:00 – 3:00]<br>
+  <strong>Demostración realizada:</strong> [Qué flujo de Órbita mostraste funcionando en laptop o móvil]</p>
+</body>
+</html>

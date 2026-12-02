@@ -7,6 +7,7 @@ Optimizado para bajo consumo de tokens y baja latencia:
 - Revisa y valida el borrador del usuario tantas veces como se solicite.
 """
 
+from abc import ABC, abstractmethod
 import json
 import logging
 import re
@@ -79,7 +80,35 @@ def _listar_evidencias(evidencias: list[dict], *, con_autor: bool) -> str:
     return "\n".join(lineas)
 
 
-class LLMService:
+class ProveedorLLM(ABC):
+    """Capa de abstracción para intercambiar el proveedor de modelos de lenguaje."""
+
+    @abstractmethod
+    def responder_chat_agente(self, *args, **kwargs) -> str:
+        raise NotImplementedError
+
+    @abstractmethod
+    def generar_formato_aporte(self, *args, **kwargs) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def revisar_formato_aporte(self, *args, **kwargs) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def asistir_speech(self, *args, **kwargs) -> Dict[str, str]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def generar_minuta_reunion(self, *args, **kwargs) -> tuple[str, str]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def generar_devolucion_privada(self, *args, **kwargs) -> tuple[str, str]:
+        raise NotImplementedError
+
+
+class LLMService(ProveedorLLM):
     def __init__(self):
         self.api_key = settings.gemini_api_key
         self.model_name = settings.gemini_model
