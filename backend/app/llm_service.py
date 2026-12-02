@@ -84,7 +84,7 @@ class ProveedorLLM(ABC):
     """Capa de abstracción para intercambiar el proveedor de modelos de lenguaje."""
 
     @abstractmethod
-    def responder_chat_agente(self, *args, **kwargs) -> str:
+    def chat_simple_agente(self, *args, **kwargs) -> str:
         raise NotImplementedError
 
     @abstractmethod
@@ -96,7 +96,7 @@ class ProveedorLLM(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def asistir_speech(self, *args, **kwargs) -> Dict[str, str]:
+    def asistir_speech_preparacion(self, *args, **kwargs) -> Dict[str, str]:
         raise NotImplementedError
 
     @abstractmethod
@@ -104,7 +104,7 @@ class ProveedorLLM(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def generar_devolucion_privada(self, *args, **kwargs) -> tuple[str, str]:
+    def generar_devolucion_reunion(self, *args, **kwargs) -> tuple[str, str]:
         raise NotImplementedError
 
 
