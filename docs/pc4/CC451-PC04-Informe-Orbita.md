@@ -4,7 +4,8 @@
 **Proyecto:** Órbita — plataforma web progresiva (PWA) para equilibrar la participación en reuniones  
 **Licencia:** [MIT](../../LICENSE)  
 **Repositorio:** <https://github.com/CC451-Orbita/Orbita-pwa>  
-**Aplicación en línea:** <https://orbita-reuniones-equilibradas.onrender.com>
+**Aplicación en línea:** <https://orbita-reuniones-equilibradas.onrender.com>  
+**Video de sustentación:** <https://drive.google.com/file/d/1nlIVi4uz4Dwobbx_7KE7682bpYuT-ahm/view>
 
 ---
 
@@ -18,6 +19,7 @@
 | Arquitectura y diagramas C4 | [`docs/ARQUITECTURA.md`](../ARQUITECTURA.md), [`c4-contexto.dot`](../diagramas/c4-contexto.dot) y [`c4-contenedores.dot`](../diagramas/c4-contenedores.dot) |
 | Datos simulados incluidos | [`backend/app/seed.py`](../../backend/app/seed.py) (`python -m backend.app.seed`) |
 | Licencia abierta explícita | [`LICENSE`](../../LICENSE) (MIT) |
+| Video grupal de sustentación | <https://drive.google.com/file/d/1nlIVi4uz4Dwobbx_7KE7682bpYuT-ahm/view> |
 | Plantilla de aporte individual | [`docs/pc4/mi-aporte-nombre-apellido.doc`](mi-aporte-nombre-apellido.doc) |
 
 ---
@@ -97,18 +99,7 @@ El script [`backend/app/seed.py`](../../backend/app/seed.py) crea tres cuentas d
 
 ---
 
-## 6. Guía rápida para la sustentación en video
+## 6. Video de sustentación
 
-- **Duración máxima:** 3 minutos por integrante (máximo 9 minutos si son 3 personas o menos; máximo 12 minutos si son 4).
-- **Plazo de entrega:** miércoles 2 de diciembre hasta las 14:30 h.
-- **Estructura sugerida por integrante (3 minutos):**
-  1. *0:00 – 0:45:* qué problema resuelve el módulo que presentas y en qué historias de usuario se apoya.
-  2. *0:45 – 2:15:* demostración en vivo de la app corriendo (en laptop o móvil) mostrando tu módulo funcionando.
-  3. *2:15 – 3:00:* evidencia breve de tus commits en GitHub y tu aporte técnico descrito en `mi-aporte-nombre-apellido.doc`.
-
-### Lista final antes de comprimir `CC451-PCL04-Proy-<Nombre_apellido>.zip`
-
-- [x] Insertar las capturas de pantalla reales en la sección 3 de este documento.
-- [ ] Completar y renombrar `mi-aporte-nombre-apellido.doc` con los datos y aportes personales de cada integrante.
-- [ ] Verificar que el repositorio en GitHub esté actualizado y público o accesible para el docente.
-- [ ] Incluir dentro del `.zip` el documento de entrega, los archivos `mi-aporte-<nombre>-<apellido>.doc` y el enlace al video grupal.
+- **Enlace al video grupal:** <https://drive.google.com/file/d/1nlIVi4uz4Dwobbx_7KE7682bpYuT-ahm/view>
+- **Contenido:** demostración funcional de las pantallas, las seis capacidades obligatorias de la aplicación y el aporte técnico de cada integrante en el repositorio de GitHub.
