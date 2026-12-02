@@ -951,7 +951,7 @@ Acuerdos y cierre</textarea>
             <input type="checkbox" x-model="formatoAporteBorrador.anonimo">
             Publicar como anónimo (el grupo no verá tu nombre)
           </label>
-          
+
           <div>
             <label for="punto-clave-aporte" class="block mb-1">Puntos clave (opcional)</label>
             <div class="space-y-1 mb-1.5">
@@ -1283,7 +1283,7 @@ Acuerdos y cierre</textarea>
 
       <p class="text-slate-300 text-xs mb-3 leading-relaxed">
         El anfitrión te invita a compartir tu perspectiva en el tema:
-        <strong class="text-sky-300 block mt-1" x-text="invitacionAnfitrionRecibida ? invitacionAnfitrionRecibida.tema : 'Tema central'"></strong>
+        <strong class="text-sky-300 block mt-1" x-text="invitacionAnfitrionRecibida ? invitacionAnfitrionRecibida.tema_titulo : 'Tema central'"></strong>
       </p>
 
       <p class="text-xs text-slate-400 mb-4 bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
