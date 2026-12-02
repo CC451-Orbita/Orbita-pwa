@@ -10,6 +10,7 @@ Optimizado para bajo consumo de tokens y baja latencia:
 import json
 import logging
 import re
+import httpx
 from typing import List, Dict, Any, Optional
 from google import genai
 from google.genai import types
@@ -93,6 +94,11 @@ class LLMService:
 
     def _invocar_gemini_robusto(self, prompt: str, config: types.GenerateContentConfig) -> Optional[str]:
         """Ejecuta generate_content intentando el modelo configurado y rotando a modelos flash-lite si hay 429."""
+        if settings.llm_provider == "groq":
+            respuesta = self._invocar_groq(prompt, config)
+            if respuesta:
+                return respuesta
+            logger.warning("Groq no respondió. Se intenta con Gemini.")
         if not self.client:
             return None
 
@@ -111,6 +117,32 @@ class LLMService:
                 continue
         return None
 
+    def _invocar_groq(self, prompt: str, config: types.GenerateContentConfig) -> Optional[str]:
+        """Envía el mismo prompt a Groq (API compatible con OpenAI)."""
+        if not settings.groq_api_key:
+            return None
+        cuerpo = {
+            "model": settings.groq_model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": config.temperature if config.temperature is not None else 0.3,
+            "max_tokens": config.max_output_tokens or 500,
+        }
+        if config.response_mime_type == "application/json":
+            cuerpo["response_format"] = {"type": "json_object"}
+        try:
+            resp = httpx.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+                json=cuerpo,
+                timeout=30,
+            )
+            resp.raise_for_status()
+            texto = resp.json()["choices"][0]["message"]["content"]
+            return texto.strip() if texto else None
+        except Exception as e:
+            logger.warning(f"Falla en Groq ({settings.groq_model}): {e}")
+            return None
+        
     def es_seguro(self, texto: str) -> bool:
         texto_lower = texto.lower()
         for t in TERMINOS_PUNITIVOS:
