@@ -112,7 +112,7 @@ Módulo `frontend/src/cielo.js`. Se activa con `<canvas class="cielo">` y se con
 
 Durante la reunión, el panel «Subtítulos en directo» indica si la pista propia está autorizada y si se está capturando. Cada fragmento muestra su tiempo y la cuenta que lo envió. El texto puede recorrerse con el teclado. Los aportes escritos conservan su vista propia. La explicación del permiso se muestra antes de autorizar. Después se conserva un estado breve y el botón para retirar el permiso. En el panel Agente se puede preguntar sobre subtítulos recientes o pedir preguntas para intervenir.
 
-El anfitrión confirma el cierre para congelar el registro. En la revisión ve un solo borrador editable y puede consultar los subtítulos y aportes originales. El equipo ve el acta cuando el anfitrión la publica. Cada participante abre su devolución privada con una acción propia. Las salidas distinguen el contenido generado por Gemini del registro que se muestra como respaldo. Las solicitudes fallidas permiten reintentar.
+El anfitrión confirma el cierre para congelar el registro. En la revisión ve un solo borrador editable y puede consultar los subtítulos y aportes originales. El equipo ve el acta cuando el anfitrión la publica. Cada participante abre su devolución privada con una acción propia. Las salidas distinguen el contenido generado por Gemini o Groq del registro que se muestra como respaldo. Las solicitudes fallidas permiten reintentar.
 
 ## Textos de la interfaz
 

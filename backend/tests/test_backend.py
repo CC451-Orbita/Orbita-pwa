@@ -342,3 +342,15 @@ def test_senales_webrtc_entre_participantes(client):
                 assert recibir_evento(uno, "rtc_presencia") == {
                     "usuario_id": invitacion["id"], "disponible": False,
                 }
+
+
+@pytest.mark.parametrize("disponible,fuente", [(True, "groq"), (False, "gemini")])
+def test_acta_y_devolucion_identifican_proveedor(monkeypatch, disponible, fuente):
+    from backend.app.llm_service import llm_service, settings
+
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    monkeypatch.setattr(llm_service, "_invocar_groq", lambda *_: "Texto de Groq" if disponible else None)
+    monkeypatch.setattr(llm_service, "_invocar_gemini_robusto", lambda *_: "Texto de Gemini")
+    aportes = [{"texto": "Propongo revisar el diseño", "nombre": "Persona de prueba"}]
+    assert llm_service.generar_minuta_reunion("Sala", [], aportes, [])[1] == fuente
+    assert llm_service.generar_devolucion_reunion(aportes, [])[1] == fuente

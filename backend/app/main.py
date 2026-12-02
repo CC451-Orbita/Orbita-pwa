@@ -419,8 +419,7 @@ async def difundir_orbitas(codigo: str, sala: RoomState):
 async def websocket_sala(websocket: WebSocket, codigo: str):
     codigo = codigo.upper()
     origen = websocket.headers.get("origin")
-    proto_proxy = websocket.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
-    protocolo = "https" if (websocket.url.scheme == "wss" or proto_proxy == "https") else "http"
+    protocolo = "https" if websocket.url.scheme == "wss" else "http"
     if origen and origen != f"{protocolo}://{websocket.url.netloc}":
         await websocket.close(code=1008)
         return

@@ -108,3 +108,20 @@ def test_revocar_durante_la_transcripcion_descarta_el_resultado(monkeypatch):
         respuesta = cliente.post(f"{voz}/segmentos", headers=cabeceras_audio(), content=wav_prueba())
         assert respuesta.status_code == 403
         assert cliente.get(voz).json()["segmentos"] == []
+
+
+def test_cierre_con_fragmento_pendiente_permite_reintentar():
+    import asyncio
+
+    import pytest
+    from fastapi import HTTPException
+
+    codigo = "ORB-PRUEBA"
+    transcripcion._registrar_en_curso(codigo)
+    try:
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(transcripcion.esperar_cierre_transcripcion(codigo, timeout=0))
+        assert error.value.status_code == 409
+    finally:
+        transcripcion._liberar_en_curso(codigo)
+    asyncio.run(transcripcion.esperar_cierre_transcripcion(codigo))

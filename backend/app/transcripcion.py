@@ -53,6 +53,8 @@ def _liberar_en_curso(codigo: str):
 
 async def esperar_cierre_transcripcion(codigo: str, timeout: float = 10.0):
     """Bloquea nuevos fragmentos y espera a que concluyan los ya recibidos para esa sala."""
+    if codigo in CIERRES_PENDIENTES:
+        raise HTTPException(409, "El cierre ya está en curso.")
     CIERRES_PENDIENTES.add(codigo)
     try:
         if EN_CURSO_SALA.get(codigo, 0) <= 0:
@@ -62,8 +64,8 @@ async def esperar_cierre_transcripcion(codigo: str, timeout: float = 10.0):
             return
         try:
             await asyncio.wait_for(evento.wait(), timeout=timeout)
-        except asyncio.TimeoutError:
-            logger.warning("Cierre de sala %s tras agotar espera de transcripción en curso.", codigo)
+        except asyncio.TimeoutError as error:
+            raise HTTPException(409, "Todavía se están procesando subtítulos. Reintenta el cierre.") from error
     finally:
         EVENTOS_SALA.pop(codigo, None)
         CIERRES_PENDIENTES.discard(codigo)
@@ -220,6 +222,8 @@ async def recibir_segmento(
     if anterior := buscar_segmento(sala, id_segmento):
         return ResultadoSegmento(segmento=anterior)
     audio, duracion = await leer_wav(solicitud)
+    if sala.codigo in CIERRES_PENDIENTES:
+        raise HTTPException(409, "La reunión está cerrándose.")
     marca = time.monotonic()
     if usuario.id in EN_CURSO or len(EN_CURSO) >= 4 or marca - ULTIMO_ENVIO.get(usuario.id, -60) < 0.8:
         raise HTTPException(status_code=429, detail="La transcripción está ocupada. Intenta de nuevo en un momento.")

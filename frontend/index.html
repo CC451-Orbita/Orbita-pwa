@@ -379,7 +379,7 @@ Acuerdos y cierre</textarea>
                 </button>
                 <span class="text-xs text-sky-400 font-semibold flex items-center gap-1">
                   <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                  <span>Gemini Flash</span>
+                  <span>Asistente de texto</span>
                 </span>
               </div>
             </div>
@@ -992,7 +992,7 @@ Acuerdos y cierre</textarea>
           <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
             <button type="button" @click="solicitarRevisionAgente()" :disabled="cargandoFormatoAporte || publicandoAporte || !formatoAporteBorrador.contenido.trim()"
                     class="boton boton-secundario flex-1">
-              Revisar con Gemini
+              Revisar con IA
             </button>
             <button type="submit" :disabled="cargandoFormatoAporte || publicandoAporte || !formatoAporteBorrador.contenido.trim()"
                     class="boton boton-primario flex-1">
@@ -1215,8 +1215,8 @@ Acuerdos y cierre</textarea>
         </details>
 
         <div x-show="estadoActa === 'borrador' && esAnfitrion()" class="print:hidden mb-4">
-          <p class="text-sm text-slate-300 mb-3" x-text="fuenteActa === 'gemini'
-            ? 'Borrador de Gemini. Contrasta las decisiones y los pendientes con el registro.'
+          <p class="text-sm text-slate-300 mb-3" x-text="['gemini', 'groq'].includes(fuenteActa)
+            ? 'Borrador de ' + (fuenteActa === 'groq' ? 'Groq' : 'Gemini') + '. Contrasta las decisiones y los pendientes con el registro.'
             : 'Borrador a partir del registro. Revisa las intervenciones y completa los acuerdos.'"></p>
           <label for="editar-acta" class="block mb-1.5 text-sm font-bold">Editar borrador</label>
           <textarea id="editar-acta" x-model="borradorActa" rows="10" maxlength="500000"
@@ -1258,8 +1258,8 @@ Acuerdos y cierre</textarea>
                 :disabled="cargandoDevolucion" @click="cargarDevolucion()"
                 x-text="estadoDevolucion === 'generando' || errorDevolucion ? 'Consultar devolución' : 'Ver mi devolución'"></button>
         <div x-show="estadoDevolucion === 'lista'">
-          <p class="text-sm text-slate-300 mb-2" x-text="fuenteDevolucion === 'gemini'
-            ? 'Elaborada con Gemini a partir de tus intervenciones.' : 'Vista de tus intervenciones registradas.'"></p>
+          <p class="text-sm text-slate-300 mb-2" x-text="['gemini', 'groq'].includes(fuenteDevolucion)
+            ? 'Elaborada con ' + (fuenteDevolucion === 'groq' ? 'Groq' : 'Gemini') + ' a partir de tus intervenciones.' : 'Vista de tus intervenciones registradas.'"></p>
           <div class="acta-contenido p-4 rounded-xl bg-slate-900/60 border border-slate-800"
                x-html="devolucionHtml()"></div>
         </div>

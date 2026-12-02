@@ -75,3 +75,7 @@ Instala `pytest` y `httpx` en el entorno virtual. Ejecuta `ORBITA_DB_PATH="$(mkt
 - [Informe de la PC03](docs/CC451-PC03-Informe-Orbita.pdf), con su [guía de instalación](docs/INSTALACION.md) y [arquitectura](docs/ARQUITECTURA.md) para la versión en Node.js
 - [Informe final incluido en el ZIP](docs/final/CC451-PF-Informe-Orbita.pdf)
 - [Arquitectura de la versión estática v1.0](docs/v1.0/ARQUITECTURA.md) y [sus mediciones](docs/v1.0/MEDICIONES.md)
+
+## Despliegue con contenedor
+
+La imagen guarda SQLite en `/app/data/orbita.db`. Monta almacenamiento persistente en `/app/data` para conservar reuniones y cuentas al reemplazar el contenedor. El archivo `render.yaml` incluido configura un servicio sin disco persistente. La configuración de confianza en el proxy presupone que todo el tráfico entrante pasa por el proxy de la plataforma.

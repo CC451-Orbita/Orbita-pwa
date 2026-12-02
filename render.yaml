@@ -5,6 +5,9 @@ services:
     plan: free
     healthCheckPath: /
     envVars:
+      # Render termina HTTPS delante del contenedor.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
